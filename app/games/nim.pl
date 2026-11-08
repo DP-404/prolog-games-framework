@@ -1,11 +1,12 @@
 :- module(nim, [
     initial_state/1, legal_move/2, apply_move/3, terminal/2,
-    evaluate/2, turn/2
+    evaluate/2, show/1, human_move/2, first_player/1, turn/2
 ]).
 
 :- use_module(library(lists)).
 
 initial_state(state([3,4,5], player1)).
+first_player(player1).
 turn(state(_, T), T).
 
 legal_move(state(Piles, _), remove(I, N)) :-
@@ -41,3 +42,34 @@ xor_list([], 0).
 xor_list([H|T], X) :-
     xor_list(T, X0),
     X is H xor X0.
+
+show(state(Piles, Turn)) :-
+    nl,
+    show_piles(Piles, 1),
+    format('Turno: ~w~n', [Turn]).
+
+show_piles([], _).
+show_piles([H|T], I) :-
+    format('  Montón ~w: ~w~n', [I, H]),
+    I1 is I + 1,
+    show_piles(T, I1).
+
+human_move(state(Piles, _), remove(I, N)) :-
+    length(Piles, Len),
+    repeat,
+    ask_range('Montón', 1, Len, I),
+    nth1(I, Piles, Size),
+    ( Size > 0
+    -> ask_range('Cantidad', 1, Size, N), !
+    ;  format('Ese montón está vacío, elige otro.~n'), fail
+    ).
+
+ask_range(Label, Min, Max, Value) :-
+    repeat,
+    format('~w (~w-~w): ', [Label, Min, Max]),
+    read(V),
+    read_line_to_string(user_input, _),
+    ( integer(V), V >= Min, V =< Max
+    -> Value = V, !
+    ;  format('Valor inválido.~n'), fail
+    ).
