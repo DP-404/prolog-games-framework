@@ -1,3 +1,4 @@
+:- use_module(core/registry).
 :- use_module(core/dispatch).
 :- use_module(search/minimax).
 :- use_module(core/input).
@@ -5,6 +6,11 @@
 :- initialization(main, main).
 
 main :-
+    forall(registry:game(N, _, _),
+        (   registry:load_game(N)
+        ->  true
+        ;   format('Warning: could not load ~w~n', [N])
+        )),
     start.
 
 start :-
@@ -12,16 +18,26 @@ start :-
     writeln('================================='),
     writeln('   Framework de Juegos con IA'),
     writeln('================================='),
-    writeln('0. Salir'),
-    writeln('1. Jugar Nim'),
-    writeln('2. Jugar Tic-tac-toe'),
+    registry:games(Names),
+    length(Names, N),
+    show_menu(Names, 1),
+    Exit is N + 1,
+    format('~w. Salir~n', [Exit]),
     write('Opción: '),
     input:read_integer(Option),
-    ( Option == 1 -> play(nim)
-    ; Option == 2 -> play(tictactoe)
-    ; Option == 0 -> writeln('Adiós.')
+    (   integer(Option), Option >= 1, Option =< N
+    ->  nth1(Option, Names, Game), play(Game)
+    ;   Option == Exit
+    ->  writeln('Adiós.')
     ; writeln('Opción inválida.'), nl, start
     ).
+
+show_menu([], _).
+show_menu([Game|Rest], I) :-
+    registry:game(Game, _, Desc),
+    format('~w. ~w~n', [I, Desc]),
+    I1 is I + 1,
+    show_menu(Rest, I1).
 
 play(Game) :-
     dispatch:initial_state(Game, State0),

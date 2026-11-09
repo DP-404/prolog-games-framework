@@ -1,0 +1,24 @@
+:- module(registry, [game/3, games/1, load_game/1]).
+
+:- dynamic base_dir/1.
+
+:- prolog_load_context(directory, Dir),
+   atomic_list_concat([Dir, '/../'], BaseDir),
+   assertz(base_dir(BaseDir)).
+
+% game(Name, RelativePath, Description)
+game(nim,           'games/nim.pl',         'Jugar Nim').
+game(tictactoe,     'games/tictactoe.pl',   'Jugar Tic-tac-toe').
+
+games(List) :-
+    findall(N, game(N, _, _), List).
+
+load_game(Name) :-
+    game(Name, Path, _),
+    (   current_module(Name)
+    ->  true
+    ;   base_dir(Base),
+        atomic_list_concat([Base, '/', Path], Full),
+        absolute_file_name(Full, Abs, [access(read)]),
+        load_files(Abs, [silent(true), imports([])])
+    ).

@@ -3,15 +3,16 @@
     evaluate/3, show/2, human_move/3, first_player/2, turn/3
 ]).
 
-:- use_module('../games/nim', []).
-:- use_module('../games/tictactoe', []).
+:- use_module('./registry', []).
 
-initial_state(Game, S)     :- call(Game:initial_state(S)).
-legal_move(Game, S, M)     :- call(Game:legal_move(S, M)).
-apply_move(Game, S, M, N)  :- call(Game:apply_move(S, M, N)).
-terminal(Game, S, R)       :- call(Game:terminal(S, R)).
-evaluate(Game, S, V)       :- call(Game:evaluate(S, V)).
-show(Game, S)              :- call(Game:show(S)).
-human_move(Game, S, M)     :- call(Game:human_move(S, M)).
-first_player(Game, P)      :- call(Game:first_player(P)).
-turn(Game, S, T)           :- call(Game:turn(S, T)).
+ensure(Game) :- registry:load_game(Game).
+
+initial_state(Game, S)     :- ensure(Game), call(Game:initial_state(S)).
+legal_move(Game, S, M)     :- ensure(Game), call(Game:legal_move(S, M)).
+apply_move(Game, S, M, N)  :- ensure(Game), call(Game:apply_move(S, M, N)).
+terminal(Game, S, R)       :- ensure(Game), call(Game:terminal(S, R)).
+evaluate(Game, S, V)       :- ensure(Game), call(Game:evaluate(S, V)).
+show(Game, S)              :- ensure(Game), call(Game:show(S)).
+human_move(Game, S, M)     :- ensure(Game), call(Game:human_move(S, M)).
+first_player(Game, P)      :- ensure(Game), call(Game:first_player(P)).
+turn(Game, S, T)           :- ensure(Game), call(Game:turn(S, T)).
