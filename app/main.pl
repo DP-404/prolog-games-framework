@@ -1,9 +1,10 @@
+:- use_module(core/dispatch).
+:- use_module(search/minimax).
+:- use_module(core/input).
+
 :- initialization(main, main).
 
 main :-
-    load_files('core/input.pl', [silent(true)]),
-    load_files('core/dispatch.pl', [silent(true)]),
-    load_files('search/minimax.pl', [silent(true)]),
     start.
 
 start :-
