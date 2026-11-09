@@ -1,0 +1,96 @@
+:- module(tictactoe, [
+    initial_state/1, legal_move/2, apply_move/3, terminal/2,
+    evaluate/2, show/1, human_move/2, first_player/1, turn/2
+]).
+
+:- use_module(library(lists)).
+
+initial_state(state([e,e,e,e,e,e,e,e,e], x)).
+first_player(x).
+turn(state(_, T), T).
+
+legal_move(state(Board, _), position(P)) :-
+    nth1(P, Board, e).
+
+apply_move(state(Board, Turn), position(P), state(Board2, Next)) :-
+    nth1(P, Board, e, Rest),
+    nth1(P, Board2, Turn, Rest),
+    other(Turn, Next).
+
+other(x, o).
+other(o, x).
+
+terminal(state(Board, _), wins(P)) :-
+    has_winner(Board, P),
+    !.
+terminal(state(Board, _), draw) :-
+    \+ member(e, Board),
+    !.
+terminal(_, ongoing).
+
+possible_line([1,2,3]).
+possible_line([4,5,6]).
+possible_line([7,8,9]).
+possible_line([1,4,7]).
+possible_line([2,5,8]).
+possible_line([3,6,9]).
+possible_line([1,5,9]).
+possible_line([3,5,7]).
+
+has_winner(Board, P) :-
+    possible_line([I0|Is]),
+    nth1(I0, Board, P),
+    P \== e,
+    forall(member(I, Is), nth1(I, Board, P)).
+
+evaluate(state(Board, Turn), Value) :-
+    other(Turn, Opponent),
+    score_lines(Board, Turn, S1),
+    score_lines(Board, Opponent, S2),
+    Value is S1 - S2.
+
+score_lines(Board, P, S) :-
+    findall(V,
+            ( possible_line(Line),
+              score_line(Board, Line, P, V) ),
+            Vs),
+    sum_list(Vs, S).
+
+score_line(Board, Line, P, V) :-
+    findall(C, (member(I, Line), nth1(I, Board, C)), Cells),
+    ( has_opponent(Cells, P)
+    -> V = 0
+    ;  count_equal(Cells, P, N),
+       V is N + 1
+    ).
+
+has_opponent(Cells, P) :-
+    member(C, Cells),
+    C \== e,
+    C \== P.
+
+count_equal(List, X, N) :-
+    findall(1, (member(C, List), C == X), Ones),
+    length(Ones, N).
+
+show(state(Board, Turn)) :-
+    Board = [A,B,C,D,E,F,G,H,I],
+    nl,
+    write(' '), fmt_cell(A), write(' | '), fmt_cell(B), write(' | '), fmt_cell(C), nl,
+    writeln('---+---+---'),
+    write(' '), fmt_cell(D), write(' | '), fmt_cell(E), write(' | '), fmt_cell(F), nl,
+    writeln('---+---+---'),
+    write(' '), fmt_cell(G), write(' | '), fmt_cell(H), write(' | '), fmt_cell(I), nl,
+    format('Turno: ~w~n', [Turn]).
+
+fmt_cell(e) :- !, write(' ').
+fmt_cell(X) :- write(X).
+
+human_move(state(Board, _), position(P)) :-
+    repeat,
+    format('Tu movimiento (1-9): '),
+    read(P),
+    ( integer(P), P >= 1, P =< 9, nth1(P, Board, e)
+    -> !
+    ;  format('Posición inválida.~n'), fail
+    ).

@@ -4,6 +4,7 @@
 ]).
 
 :- use_module('../games/nim', []).
+:- use_module('../games/tictactoe', []).
 
 initial_state(Game, S)     :- call(Game:initial_state(S)).
 legal_move(Game, S, M)     :- call(Game:legal_move(S, M)).

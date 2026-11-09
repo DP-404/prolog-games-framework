@@ -12,10 +12,12 @@ start :-
     writeln('================================='),
     writeln('0. Salir'),
     writeln('1. Jugar Nim'),
+    writeln('2. Jugar Tic-tac-toe'),
     write('Opción: '),
     read(Option),
     read_line_to_string(user_input, _),
     ( Option == 1 -> play(nim)
+    ; Option == 2 -> play(tictactoe)
     ; Option == 0 -> writeln('Adiós.')
     ; writeln('Opción inválida.'), nl, start
     ).
