@@ -1,6 +1,7 @@
 :- initialization(main, main).
 
 main :-
+    load_files('core/input.pl', [silent(true)]),
     load_files('core/dispatch.pl', [silent(true)]),
     load_files('search/minimax.pl', [silent(true)]),
     start.
@@ -14,8 +15,7 @@ start :-
     writeln('1. Jugar Nim'),
     writeln('2. Jugar Tic-tac-toe'),
     write('Opción: '),
-    read(Option),
-    read_line_to_string(user_input, _),
+    input:read_integer(Option),
     ( Option == 1 -> play(nim)
     ; Option == 2 -> play(tictactoe)
     ; Option == 0 -> writeln('Adiós.')

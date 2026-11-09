@@ -4,6 +4,7 @@
 ]).
 
 :- use_module(library(lists)).
+:- use_module('../core/input', []).
 
 initial_state(state([e,e,e,e,e,e,e,e,e], x)).
 first_player(x).
@@ -89,7 +90,7 @@ fmt_cell(X) :- write(X).
 human_move(state(Board, _), position(P)) :-
     repeat,
     format('Tu movimiento (1-9): '),
-    read(P),
+    input:read_integer(P),
     ( integer(P), P >= 1, P =< 9, nth1(P, Board, e)
     -> !
     ;  format('Posición inválida.~n'), fail

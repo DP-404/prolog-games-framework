@@ -4,6 +4,7 @@
 ]).
 
 :- use_module(library(lists)).
+:- use_module('../core/input', []).
 
 initial_state(state([3,4,5], player1)).
 first_player(player1).
@@ -67,8 +68,7 @@ human_move(state(Piles, _), remove(I, N)) :-
 ask_range(Label, Min, Max, Value) :-
     repeat,
     format('~w (~w-~w): ', [Label, Min, Max]),
-    read(V),
-    read_line_to_string(user_input, _),
+    input:read_integer(V),
     ( integer(V), V >= Min, V =< Max
     -> Value = V, !
     ;  format('Valor inválido.~n'), fail
