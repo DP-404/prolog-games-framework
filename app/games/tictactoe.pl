@@ -1,6 +1,7 @@
 :- module(tictactoe, [
     initial_state/1, legal_move/2, apply_move/3, terminal/2,
-    evaluate/2, show/1, human_move/2, first_player/1, turn/2
+    evaluate/2, show/1, human_move/2, first_player/1, turn/2,
+    swap_turn/2
 ]).
 
 :- use_module(library(lists)).
