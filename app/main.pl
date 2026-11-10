@@ -40,8 +40,13 @@ show_menu([Game|Rest], I) :-
     show_menu(Rest, I1).
 
 play(Game) :-
+    ask_who_starts(Starter),
     dispatch:initial_state(Game, State0),
-    game_loop(Game, State0, 8),
+    (   Starter == player2
+    ->  dispatch:swap_turn(Game, State0, State1)
+    ;   State1 = State0
+    ),
+    game_loop(Game, State1, 8),
     nl, write('Pulsa Enter para volver al menú...'), nl,
     read_line_to_string(user_input, _),
     start.
@@ -82,3 +87,14 @@ show_result(wins(Winner), Game) :-
     nl.
 show_result(draw, _) :-
     nl, writeln('*** EMPATE ***'), nl.
+
+ask_who_starts(Starter) :-
+    writeln('Quién empieza?'),
+    writeln('1. Jugador 1'),
+    writeln('2. Jugador 2'),
+    write('Opción: '),
+    input:read_integer(Option),
+    (   Option == 1 -> Starter = player1
+    ;   Option == 2 -> Starter = player2
+    ;   writeln('Opción inválida.'), ask_who_starts(Starter)
+    ).

@@ -10,6 +10,9 @@ initial_state(state([e,e,e,e,e,e,e,e,e], x)).
 first_player(x).
 turn(state(_, T), T).
 
+swap_turn(state(Board, Turn), state(Board, Other)) :-
+    other(Turn, Other).
+
 legal_move(state(Board, _), position(P)) :-
     nth1(P, Board, e).
 

@@ -10,6 +10,9 @@ initial_state(state([3,4,5], player1)).
 first_player(player1).
 turn(state(_, T), T).
 
+swap_turn(state(Piles, Turn), state(Piles, Other)) :-
+    other(Turn, Other).
+
 legal_move(state(Piles, _), remove(I, N)) :-
     nth1(I, Piles, Size),
     Size > 0,
