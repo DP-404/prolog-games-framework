@@ -9,6 +9,7 @@
 % game(Name, RelativePath, Description)
 game(nim,           'games/nim.pl',         'Jugar Nim').
 game(tictactoe,     'games/tictactoe.pl',   'Jugar Tic-tac-toe').
+game(connect4,      'games/connect4.pl',    'Jugar Conecta 4').
 
 games(List) :-
     findall(N, game(N, _, _), List).
