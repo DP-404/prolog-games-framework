@@ -47,7 +47,8 @@ play(Game) :-
     ->  dispatch:swap_turn(Game, State0, State1)
     ;   State1 = State0
     ),
-    game_loop(Game, State1, 8, P2Type),
+    depth_for(Game, Depth),
+    game_loop(Game, State1, Depth, P2Type),
     nl, write('Pulsa Enter para volver al menú...'), nl,
     read_line_to_string(user_input, _),
     start.
@@ -117,4 +118,10 @@ ask_who_starts(Starter) :-
     (   Option == 1 -> Starter = player1
     ;   Option == 2 -> Starter = player2
     ;   writeln('Opción inválida.'), ask_who_starts(Starter)
+    ).
+
+depth_for(Game, Depth) :-
+    (   current_predicate(Game:search_depth/1)
+    ->  call(Game:search_depth(Depth))
+    ;   Depth = 8
     ).
