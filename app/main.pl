@@ -43,12 +43,16 @@ play(Game) :-
     input:clear_explain,
     ask_player2_type(P2Type),
     ask_who_starts(Starter),
+    (   P2Type == ai
+    ->  ask_difficulty(Difficulty),
+        depth_for(Game, Difficulty, Depth)
+    ;   Depth = 0
+    ),
     dispatch:initial_state(Game, State0),
     (   Starter == player2
     ->  dispatch:swap_turn(Game, State0, State1)
     ;   State1 = State0
     ),
-    depth_for(Game, Depth),
     game_loop(Game, State1, Depth, P2Type),
     nl, write('Pulsa Enter para volver al menú...'), nl,
     read_line_to_string(user_input, _),
@@ -123,8 +127,32 @@ ask_who_starts(Starter) :-
     ;   writeln('Opción inválida.'), ask_who_starts(Starter)
     ).
 
-depth_for(Game, Depth) :-
+ask_difficulty(Difficulty) :-
+    nl,
+    writeln('Dificultad de la IA:'),
+    writeln('1. Fácil'),
+    writeln('2. Medio'),
+    writeln('3. Difícil'),
+    write('Opción: '),
+    input:read_integer(Option),
+    (   Option == 1 -> Difficulty = easy
+    ;   Option == 2 -> Difficulty = medium
+    ;   Option == 3 -> Difficulty = hard
+    ;   writeln('Opción inválida.'), ask_difficulty(Difficulty)
+    ).
+
+depth_for(Game, Difficulty, Depth) :-
+    game_base_depth(Game, Base),
+    (   Difficulty == easy
+        -> Depth is max(1, Base // 2)
+    ;   Difficulty == medium
+        -> Depth = Base
+    ;   Difficulty == hard
+        -> Depth is Base + 1
+    ).
+
+game_base_depth(Game, Base) :-
     (   current_predicate(Game:search_depth/1)
-    ->  call(Game:search_depth(Depth))
-    ;   Depth = 8
+    ->  call(Game:search_depth(Base))
+    ;   Base = 8
     ).
