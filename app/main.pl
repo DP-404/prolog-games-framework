@@ -40,6 +40,7 @@ show_menu([Game|Rest], I) :-
     show_menu(Rest, I1).
 
 play(Game) :-
+    input:clear_explain,
     ask_player2_type(P2Type),
     ask_who_starts(Starter),
     dispatch:initial_state(Game, State0),
@@ -84,9 +85,11 @@ player_label(player2, 'Jugador 2').
 ai_turn(Game, State, Depth, NewState) :-
     nl, writeln('=== Turno de IA ==='),
     writeln('IA pensando...'),
-    minimax:best_move(Game, State, Depth, Move),
-    format('IA juega: ~w~n', [Move]),
-    dispatch:apply_move(Game, State, Move, NewState).
+    minimax:move_scores(Game, State, Depth, Scores),
+    Scores = [_-TopM|_],
+    format('IA juega: ~w~n', [TopM]),
+    input:store_explain(Scores),
+    dispatch:apply_move(Game, State, TopM, NewState).
 
 show_result(wins(Winner), Game) :-
     dispatch:first_player(Game, First),

@@ -1,16 +1,19 @@
-:- module(minimax, [best_move/4, value/4]).
+:- module(minimax, [best_move/4, value/4, move_scores/4]).
 
 :- use_module('../core/dispatch', []).
 
-best_move(Game, State, Depth, BestMove) :-
+move_scores(Game, State, Depth, SortedPairs) :-
     findall(Value-M,
             ( dispatch:legal_move(Game, State, M),
               dispatch:apply_move(Game, State, M, Next),
               value(Game, Next, Depth, V),
               Value is -V ),
             Pairs),
-    keysort(Pairs, Sorted),
-    reverse(Sorted, [_-BestMove|_]).
+    keysort(Pairs, Asc),
+    reverse(Asc, SortedPairs).
+
+best_move(Game, State, Depth, BestMove) :-
+    move_scores(Game, State, Depth, [_-BestMove|_]).
 
 value(Game, State, Depth, Value) :-
     value_ab(Game, State, Depth, -100000, 100000, Value).
