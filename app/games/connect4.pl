@@ -153,7 +153,7 @@ fmt_normal(o) :- !, write('o').
 human_move(state(Board, _), drop(Col)) :-
     repeat,
     format('Columna (1-7): '),
-    input:read_integer(Col),
+    input:read_move(Col),
     (   integer(Col), Col >= 1, Col =< 7,
         column_count(Board, Col, K), K < 6
     ->  !

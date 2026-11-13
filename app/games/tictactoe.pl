@@ -94,7 +94,7 @@ fmt_cell(X) :- write(X).
 human_move(state(Board, _), position(P)) :-
     repeat,
     format('Tu movimiento (1-9): '),
-    input:read_integer(P),
+    input:read_move(P),
     ( integer(P), P >= 1, P =< 9, nth1(P, Board, e)
     -> !
     ;  format('Posición inválida.~n'), fail

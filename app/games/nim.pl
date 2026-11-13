@@ -72,7 +72,7 @@ human_move(state(Piles, _), remove(I, N)) :-
 ask_range(Label, Min, Max, Value) :-
     repeat,
     format('~w (~w-~w): ', [Label, Min, Max]),
-    input:read_integer(V),
+    input:read_move(V),
     ( integer(V), V >= Min, V =< Max
     -> Value = V, !
     ;  format('Valor inválido.~n'), fail

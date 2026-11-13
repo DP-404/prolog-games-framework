@@ -15,9 +15,20 @@ read_integer(N) :-
     (   S0 == end_of_file
     ->  N = end_of_file
     ;   atom_string(S, S0),
+        (   atom_number(S, N)
+        ->  true
+        ;   N = none
+        )
+    ).
+
+read_move(N) :-
+    read_line_to_string(user_input, S0),
+    (   S0 == end_of_file
+    ->  N = end_of_file
+    ;   atom_string(S, S0),
         (   S == '?'
         ->  show_last_explain,
-            read_integer(N)
+            read_move(N)
         ;   atom_number(S, N)
         ->  true
         ;   N = none
