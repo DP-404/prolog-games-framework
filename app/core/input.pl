@@ -1,7 +1,9 @@
-:- module(input, [read_integer/1, read_option/1,
-                  store_explain/1, clear_explain/0]).
+:- module(input, [read_integer/1, read_option/1, read_move/1,
+                  store_explain/1, clear_explain/0,
+                  register_hint_provider/1, clear_hint_provider/0]).
 
 :- dynamic last_explain/1.
+:- dynamic hint_provider/1.
 
 store_explain(Scores) :-
     retractall(last_explain(_)),
@@ -9,6 +11,13 @@ store_explain(Scores) :-
 
 clear_explain :-
     retractall(last_explain(_)).
+
+register_hint_provider(G) :-
+    retractall(hint_provider(_)),
+    assertz(hint_provider(G)).
+
+clear_hint_provider :-
+    retractall(hint_provider(_)).
 
 read_integer(N) :-
     read_line_to_string(user_input, S0),
@@ -29,6 +38,9 @@ read_move(N) :-
         (   S == '?'
         ->  show_last_explain,
             read_move(N)
+        ;   S == '!'
+        ->  show_last_hint,
+            read_move(N)
         ;   atom_number(S, N)
         ->  true
         ;   N = none
@@ -42,6 +54,14 @@ show_last_explain :-
                format('    ~w → ~w~n', [M, V])),
         write('  > ')
     ;   writeln('  (sin explicación disponible todavía)'),
+        write('  > ')
+    ).
+
+show_last_hint :-
+    (   hint_provider(G),
+        catch(call(G, Move), _, fail)
+    ->  format('  Sugerencia: ~w~n  > ', [Move])
+    ;   writeln('  (sin sugerencia disponible)'),
         write('  > ')
     ).
 

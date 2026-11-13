@@ -52,6 +52,7 @@ show_stats(stats(W1, W2, D)) :-
 
 play(Game, StatsIn, StatsOut) :-
     input:clear_explain,
+    input:clear_hint_provider,
     ask_player2_type(P2Type),
     ask_who_starts(Starter),
     (   P2Type == ai
@@ -92,8 +93,17 @@ whose_turn(Game, State, Who) :-
 human_turn(Game, State, Who, NewState) :-
     player_label(Who, Label),
     format('~n=== Turno de ~w ===~n', [Label]),
-    dispatch:human_move(Game, State, Move),
-    dispatch:apply_move(Game, State, Move, NewState).
+    input:register_hint_provider(hint_for(Game, State)),
+    setup_call_cleanup(
+        true,
+        (   dispatch:human_move(Game, State, Move),
+            dispatch:apply_move(Game, State, Move, NewState)
+        ),
+        input:clear_hint_provider
+    ).
+
+hint_for(Game, State, Move) :-
+    minimax:best_move(Game, State, 3, Move).
 
 player_label(player1, 'Jugador 1').
 player_label(player2, 'Jugador 2').
