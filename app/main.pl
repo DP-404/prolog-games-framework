@@ -11,9 +11,9 @@ main :-
         ->  true
         ;   format('Warning: could not load ~w~n', [N])
         )),
-    start.
+    start(stats(0, 0, 0)).
 
-start :-
+start(Stats) :-
     nl,
     writeln('================================='),
     writeln('   Framework de Juegos con IA'),
@@ -23,13 +23,16 @@ start :-
     show_menu(Names, 1),
     Exit is N + 1,
     format('~w. Salir~n', [Exit]),
+    show_stats(Stats),
     write('Opción: '),
     input:read_integer(Option),
     (   integer(Option), Option >= 1, Option =< N
-    ->  nth1(Option, Names, Game), play(Game)
+    ->  nth1(Option, Names, Game),
+        play(Game, Stats, Stats2),
+        start(Stats2)
     ;   Option == Exit
     ->  writeln('Adiós.')
-    ;   writeln('Opción inválida.'), nl, start
+    ;   writeln('Opción inválida.'), nl, start(Stats)
     ).
 
 show_menu([], _).
@@ -39,7 +42,15 @@ show_menu([Game|Rest], I) :-
     I1 is I + 1,
     show_menu(Rest, I1).
 
-play(Game) :-
+show_stats(stats(W1, W2, D)) :-
+    Total is W1 + W2 + D,
+    (   Total =:= 0
+    ->  true
+    ;   nl,
+        format('[ Victorias J1: ~w | J2: ~w | Empates: ~w ]~n', [W1, W2, D])
+    ).
+
+play(Game, StatsIn, StatsOut) :-
     input:clear_explain,
     ask_player2_type(P2Type),
     ask_who_starts(Starter),
@@ -53,15 +64,16 @@ play(Game) :-
     ->  dispatch:swap_turn(Game, State0, State1)
     ;   State1 = State0
     ),
-    game_loop(Game, State1, Depth, P2Type),
+    game_loop(Game, State1, Depth, P2Type, Result),
+    show_result(Result, Game),
+    update_stats(Game, StatsIn, Result, StatsOut),
     nl, write('Pulsa Enter para volver al menú...'), nl,
-    read_line_to_string(user_input, _),
-    start.
+    read_line_to_string(user_input, _).
 
-game_loop(Game, State, Depth, P2Type) :-
+game_loop(Game, State, Depth, P2Type, Result) :-
     dispatch:show(Game, State),
     (   dispatch:terminal(Game, State, Res), Res \= ongoing
-    ->  show_result(Res, Game)
+    ->  Result = Res
     ;   whose_turn(Game, State, Who),
         (   Who == player1
         ->  human_turn(Game, State, Who, State1)
@@ -69,7 +81,7 @@ game_loop(Game, State, Depth, P2Type) :-
         ->  human_turn(Game, State, Who, State1)
         ;   ai_turn(Game, State, Depth, State1)
         ),
-        game_loop(Game, State1, Depth, P2Type)
+        game_loop(Game, State1, Depth, P2Type, Result)
     ).
 
 whose_turn(Game, State, Who) :-
@@ -104,6 +116,20 @@ show_result(wins(Winner), Game) :-
     nl, writeln(Label), nl.
 show_result(draw, _) :-
     nl, writeln('*** EMPATE ***'), nl.
+
+update_stats(Game, stats(W1, W2, D), Result, StatsOut) :-
+    (   Result == draw
+    ->  Dn is D + 1,
+        StatsOut = stats(W1, W2, Dn)
+    ;   Result = wins(W),
+        dispatch:first_player(Game, First),
+        (   W == First
+        ->  W1n is W1 + 1,
+            StatsOut = stats(W1n, W2, D)
+        ;   W2n is W2 + 1,
+            StatsOut = stats(W1, W2n, D)
+        )
+    ).
 
 ask_player2_type(P2Type) :-
     writeln('¿Quién juega como Jugador 2?'),
@@ -143,12 +169,9 @@ ask_difficulty(Difficulty) :-
 
 depth_for(Game, Difficulty, Depth) :-
     game_base_depth(Game, Base),
-    (   Difficulty == easy
-        -> Depth is max(1, Base // 2)
-    ;   Difficulty == medium
-        -> Depth = Base
-    ;   Difficulty == hard
-        -> Depth is Base + 1
+    (   Difficulty == easy -> Depth is max(1, Base // 2)
+    ;   Difficulty == medium -> Depth = Base
+    ;   Difficulty == hard -> Depth is Base + 1
     ).
 
 game_base_depth(Game, Base) :-
