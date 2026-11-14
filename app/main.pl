@@ -56,7 +56,7 @@ play(Game, StatsIn, StatsOut) :-
     input:clear_undo_handler,
     ask_player2_type(P2Type),
     ask_who_starts(Starter),
-    (   P2Type == ai
+    (   (P2Type == ai ; P2Type == ai_ai)
     ->  ask_difficulty(Difficulty),
         depth_for(Game, Difficulty, Depth)
     ;   Depth = 0
@@ -77,7 +77,10 @@ game_loop(Game, State, Depth, P2Type, History, Result) :-
     (   dispatch:terminal(Game, State, Res), Res \= ongoing
     ->  Result = Res
     ;   whose_turn(Game, State, Who),
-        (   (Who == player1 ; P2Type == human)
+        (   P2Type == ai_ai
+        ->  ai_turn_spectator(Game, State, Depth, Who, State1),
+            game_loop(Game, State1, Depth, P2Type, [State|History], Result)
+        ;   (Who == player1 ; P2Type == human)
         ->  (   catch(
                 human_turn(Game, State, Who, P2Type, History, State1, History1),
                 undo_requested,
@@ -90,7 +93,7 @@ game_loop(Game, State, Depth, P2Type, History, Result) :-
             )
         ;   fail
         )
-    ;   ai_turn(Game, State, Depth, State1),
+    ;   ai_turn(Game, State, Depth, Who, State1),
         game_loop(Game, State1, Depth, P2Type, [State|History], Result)
         )
     ).
@@ -134,14 +137,22 @@ undo(human, [S0|Rest], S0, Rest) :- !.
 player_label(player1, 'Jugador 1').
 player_label(player2, 'Jugador 2').
 
-ai_turn(Game, State, Depth, NewState) :-
-    nl, writeln('=== Turno de IA ==='),
+ai_turn(Game, State, Depth, Who, NewState) :-
+    player_label(Who, Label),
+    nl, format('=== Turno de ~w IA ===~n', [Label]),
     writeln('IA pensando...'),
     minimax:move_scores(Game, State, Depth, Scores),
     Scores = [_-TopM|_],
     format('IA juega: ~w~n', [TopM]),
     input:store_explain(Scores),
     dispatch:apply_move(Game, State, TopM, NewState).
+
+ai_turn_spectator(Game, State, Depth, Who, NewState) :-
+    ai_turn(Game, State, Depth, Who, NewState),
+    dispatch:show(Game, NewState),
+    writeln('Pulsa Enter para el siguiente movimiento...'),
+    nl,
+    read_line_to_string(user_input, _).
 
 show_result(wins(Winner), Game) :-
     dispatch:first_player(Game, First),
@@ -171,10 +182,12 @@ ask_player2_type(P2Type) :-
     writeln('¿Quién juega como Jugador 2?'),
     writeln('1. Humano'),
     writeln('2. IA'),
+    writeln('3. IA vs IA (espectador)'),
     write('Opción: '),
     input:read_integer(Option),
     (   Option == 1 -> P2Type = human
     ;   Option == 2 -> P2Type = ai
+    ;   Option == 3 -> P2Type = ai_ai
     ;   writeln('Opción inválida.'), ask_player2_type(P2Type)
     ).
 
