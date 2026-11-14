@@ -1,9 +1,11 @@
 :- module(input, [read_integer/1, read_option/1, read_move/1,
                   store_explain/1, clear_explain/0,
-                  register_hint_provider/1, clear_hint_provider/0]).
+                  register_hint_provider/1, clear_hint_provider/0,
+                  register_undo_handler/1, clear_undo_handler/0]).
 
 :- dynamic last_explain/1.
 :- dynamic hint_provider/1.
+:- dynamic undo_handler/1.
 
 store_explain(Scores) :-
     retractall(last_explain(_)),
@@ -18,6 +20,13 @@ register_hint_provider(G) :-
 
 clear_hint_provider :-
     retractall(hint_provider(_)).
+
+register_undo_handler(G) :-
+    retractall(undo_handler(_)),
+    assertz(undo_handler(G)).
+
+clear_undo_handler :-
+    retractall(undo_handler()).
 
 read_integer(N) :-
     read_line_to_string(user_input, S0),
@@ -41,6 +50,9 @@ read_move(N) :-
         ;   S == '!'
         ->  show_last_hint,
             read_move(N)
+        ;   S == '-'
+        ->  handle_undo,
+            read_move(N)
         ;   atom_number(S, N)
         ->  true
         ;   N = none
@@ -63,6 +75,15 @@ show_last_hint :-
     ->  format('  Sugerencia: ~w~n  > ', [Move])
     ;   writeln('  (sin sugerencia disponible)'),
         write('  > ')
+    ).
+
+handle_undo :-
+    (   undo_handler(G)
+    ->  (   catch(call(G), _, fail)
+        ->  throw(undo_requested)
+        ;   writeln('  (no se puuede deshacer)')
+        )
+    ;   writeln('  (undo no disponible en este contexto)')
     ).
 
 read_option(S) :-

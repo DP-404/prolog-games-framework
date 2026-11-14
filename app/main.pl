@@ -53,6 +53,7 @@ show_stats(stats(W1, W2, D)) :-
 play(Game, StatsIn, StatsOut) :-
     input:clear_explain,
     input:clear_hint_provider,
+    input:clear_undo_handler,
     ask_player2_type(P2Type),
     ask_who_starts(Starter),
     (   P2Type == ai
@@ -65,24 +66,33 @@ play(Game, StatsIn, StatsOut) :-
     ->  dispatch:swap_turn(Game, State0, State1)
     ;   State1 = State0
     ),
-    game_loop(Game, State1, Depth, P2Type, Result),
+    game_loop(Game, State1, Depth, P2Type, [], Result),
     show_result(Result, Game),
     update_stats(Game, StatsIn, Result, StatsOut),
     nl, write('Pulsa Enter para volver al menú...'), nl,
     read_line_to_string(user_input, _).
 
-game_loop(Game, State, Depth, P2Type, Result) :-
+game_loop(Game, State, Depth, P2Type, History, Result) :-
     dispatch:show(Game, State),
     (   dispatch:terminal(Game, State, Res), Res \= ongoing
     ->  Result = Res
     ;   whose_turn(Game, State, Who),
-        (   Who == player1
-        ->  human_turn(Game, State, Who, State1)
-        ;   P2Type == human
-        ->  human_turn(Game, State, Who, State1)
-        ;   ai_turn(Game, State, Depth, State1)
-        ),
-        game_loop(Game, State1, Depth, P2Type, Result)
+        (   (Who == player1 ; P2Type == human)
+        ->  (   catch(
+                human_turn(Game, State, Who, P2Type, History, State1, History1),
+                undo_requested,
+                State1 = undo_requested
+            )
+        ->  (   State1 == undo_requested
+            ->  undo(P2Type, History, State2, History2),
+                game_loop(Game, State2, Depth, P2Type, History2, Result)
+            ;   game_loop(Game, State1, Depth, P2Type, History1, Result)
+            )
+        ;   fail
+        )
+    ;   ai_turn(Game, State, Depth, State1),
+        game_loop(Game, State1, Depth, P2Type, [State|History], Result)
+        )
     ).
 
 whose_turn(Game, State, Who) :-
@@ -90,20 +100,36 @@ whose_turn(Game, State, Who) :-
     dispatch:first_player(Game, First),
     ( T == First -> Who = player1 ; Who = player2 ).
 
-human_turn(Game, State, Who, NewState) :-
+human_turn(Game, State, Who, P2Type, History, NewState, NewHistory) :-
     player_label(Who, Label),
     format('~n=== Turno de ~w ===~n', [Label]),
     input:register_hint_provider(hint_for(Game, State)),
+    input:register_undo_handler(throw_undo(History, P2Type)),
     setup_call_cleanup(
         true,
         (   dispatch:human_move(Game, State, Move),
-            dispatch:apply_move(Game, State, Move, NewState)
+            dispatch:apply_move(Game, State, Move, NewState),
+            NewHistory = [State|History]
         ),
-        input:clear_hint_provider
+        (   input:clear_hint_provider,
+            input:clear_undo_handler
+        )
     ).
 
 hint_for(Game, State, Move) :-
     minimax:best_move(Game, State, 3, Move).
+
+throw_undo(History, P2Type) :-
+    can_undo(P2Type, History),
+    !.
+
+can_undo(ai, History) :-
+    length(History, L), L >= 2.
+can_undo(human, History) :-
+    History \== [].
+
+undo(ai, [_, S0|Rest], S0, Rest) :- !.
+undo(human, [S0|Rest], S0, Rest) :- !.
 
 player_label(player1, 'Jugador 1').
 player_label(player2, 'Jugador 2').
