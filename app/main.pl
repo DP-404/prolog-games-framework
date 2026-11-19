@@ -66,35 +66,36 @@ play(Game, StatsIn, StatsOut) :-
     ->  dispatch:swap_turn(Game, State0, State1)
     ;   State1 = State0
     ),
-    game_loop(Game, State1, Depth, P2Type, [], Result),
-    show_result(Result, Game),
+    game_loop(Game, State1, Depth, P2Type, [], Result, FinalState),
+    show_result(Result, Game, FinalState),
     update_stats(Game, StatsIn, Result, StatsOut),
     nl, write('Pulsa Enter para volver al menú...'), nl,
     read_line_to_string(user_input, _).
 
-game_loop(Game, State, Depth, P2Type, History, Result) :-
+game_loop(Game, State, Depth, P2Type, History, Result, FinalState) :-
     dispatch:show(Game, State),
     (   dispatch:terminal(Game, State, Res), Res \= ongoing
-    ->  Result = Res
+    ->  Result = Res,
+        FinalState = State
     ;   whose_turn(Game, State, Who),
         (   P2Type == ai_ai
         ->  ai_turn_spectator(Game, State, Depth, Who, State1),
-            game_loop(Game, State1, Depth, P2Type, [State|History], Result)
+            game_loop(Game, State1, Depth, P2Type, [State|History], Result, FinalState)
         ;   (Who == player1 ; P2Type == human)
         ->  (   catch(
-                human_turn(Game, State, Who, P2Type, History, State1, History1),
-                undo_requested,
-                State1 = undo_requested
+                    human_turn(Game, State, Who, P2Type, History, State1, History1),
+                    undo_requested,
+                    State1 = undo_requested
+                )
+            ->  (   State1 == undo_requested
+                ->  undo(P2Type, History, State2, History2),
+                    game_loop(Game, State2, Depth, P2Type, History2, Result, FinalState)
+                ;   game_loop(Game, State1, Depth, P2Type, History1, Result, FinalState)
+                )
+            ;   fail
             )
-        ->  (   State1 == undo_requested
-            ->  undo(P2Type, History, State2, History2),
-                game_loop(Game, State2, Depth, P2Type, History2, Result)
-            ;   game_loop(Game, State1, Depth, P2Type, History1, Result)
-            )
-        ;   fail
-        )
-    ;   ai_turn(Game, State, Depth, Who, State1),
-        game_loop(Game, State1, Depth, P2Type, [State|History], Result)
+        ;   ai_turn(Game, State, Depth, Who, State1),
+            game_loop(Game, State1, Depth, P2Type, [State|History], Result, FinalState)
         )
     ).
 
@@ -139,7 +140,7 @@ player_label(player2, 'Jugador 2').
 
 ai_turn(Game, State, Depth, Who, NewState) :-
     player_label(Who, Label),
-    nl, format('=== Turno de ~w IA ===~n', [Label]),
+    nl, format('=== Turno de ~w (IA) ===~n', [Label]),
     writeln('IA pensando...'),
     minimax:move_scores(Game, State, Depth, Scores),
     Scores = [_-TopM|_],
@@ -149,19 +150,24 @@ ai_turn(Game, State, Depth, Who, NewState) :-
 
 ai_turn_spectator(Game, State, Depth, Who, NewState) :-
     ai_turn(Game, State, Depth, Who, NewState),
-    dispatch:show(Game, NewState),
-    writeln('Pulsa Enter para el siguiente movimiento...'),
+    write('Pulsa Enter para el siguiente movimiento...'),
     nl,
     read_line_to_string(user_input, _).
 
-show_result(wins(Winner), Game) :-
+show_result(Result, Game, FinalState) :-
+    (   current_predicate(Game:show_victory/1)
+    ->  call(Game:show_victory(FinalState))
+    ;   default_result(Result, Game)
+    ).
+
+default_result(wins(Winner), Game) :-
     dispatch:first_player(Game, First),
     (   Winner == First
     ->  Label = '*** ¡GANA JUGADOR 1! ***'
     ;   Label = '*** ¡GANA JUGADOR 2! ***'
     ),
     nl, writeln(Label), nl.
-show_result(draw, _) :-
+default_result(draw, _) :-
     nl, writeln('*** EMPATE ***'), nl.
 
 update_stats(Game, stats(W1, W2, D), Result, StatsOut) :-

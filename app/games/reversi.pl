@@ -1,0 +1,275 @@
+:- module(reversi, [
+    initial_state/1, legal_move/2, apply_move/3, terminal/2,
+    evaluate/2, show/1, human_move/2, first_player/1, turn/2,
+    swap_turn/2, search_depth/1
+]).
+
+:- use_module(library(lists)).
+:- use_module('../core/input', []).
+
+initial_state(state(Board, x)) :- initial_board(Board).
+
+first_player(x).
+turn(state(_, T), T).
+search_depth(4).
+
+swap_turn(state(B, T), state(B, O)) :- other(T, O).
+
+other(x, o).
+other(o, x).
+
+initial_board(B) :-
+    numlist(1, 64, Is),
+    maplist(initial_cell, Is, B).
+
+initial_cell(I, P) :-
+    index_to_rc(I, R, C),
+    (   R =:= 4, C =:= 4 -> P = o
+    ;   R =:= 4, C =:= 5 -> P = x
+    ;   R =:= 5, C =:= 4 -> P = x
+    ;   R =:= 5, C =:= 5 -> P = o
+    ;   P = e
+    ).
+
+index_to_rc(I, R, C) :-
+    R is (I-1) // 8 + 1,
+    C is (I-1) mod 8 + 1.
+
+rc_to_index(R, C, I) :- I is (R-1)*8 + C.
+
+in_board(R, C) :- R >= 1, R =< 8, C >= 1, C =< 8.
+
+replace_at(Board, I, NewVal, NewBoard) :-
+    nth1(I, Board, _, Rest),
+    nth1(I, NewBoard, NewVal, Rest).
+
+dir(-1, -1). dir(-1, 0). dir(-1, 1).
+dir( 0, -1).             dir( 0, 1).
+dir( 1, -1). dir( 1, 0). dir( 1, 1).
+
+flipped_in_dir(Board, I, DR, DC, Turn, Flipped) :-
+    index_to_rc(I, R, C),
+    other(Turn, Opp),
+    walk_collect(Board, R, C, DR, DC, Opp, Turn, [], Flipped).
+
+walk_collect(Board, R, C, DR, DC, Opp, Turn, Acc, Flipped) :-
+    R1 is R + DR, C1 is C + DC,
+    (   in_board(R1, C1)
+    ->  rc_to_index(R1, C1, I1),
+        nth1(I1, Board, P1),
+        (   P1 == Opp
+        ->  walk_collect(Board, R1, C1, DR, DC, Opp, Turn, [I1|Acc], Flipped)
+        ;   P1 == Turn, Acc \== []
+        ->  reverse(Acc, Flipped)
+        ;   fail
+        )
+    ;   fail
+    ).
+
+all_flips(Board, I, Turn, Flips) :-
+    findall(F, (dir(DR, DC), flipped_in_dir(Board, I, DR, DC, Turn, F)), Lists),
+    append(Lists, Flips).
+
+real_move(state(Board, Turn), I) :-
+    nth1(I, Board, e),
+    once((dir(DR, DC),
+          flipped_in_dir(Board, I, DR, DC, Turn, Flipped),
+          Flipped \== [])).
+
+has_any_real_move_for(Board, Turn) :-
+    nth1(I, Board, e),
+    dir(DR, DC),
+    flipped_in_dir(Board, I, DR, DC, Turn, Flipped),
+    Flipped \== [],
+    !.
+
+legal_move(State, place(I)) :-
+    real_move(State, I).
+
+legal_move(state(Board, Turn), pass) :-
+    \+ has_any_real_move_for(Board, Turn),
+    other(Turn, Opp),
+    has_any_real_move_for(Board, Opp),
+    !.
+
+apply_move(state(Board, Turn), place(I), state(BoardOut, Next)) :-
+    all_flips(Board, I, Turn, Flips),
+    replace_at(Board, I, Turn, B1),
+    flip_pieces(B1, Flips, Turn, BoardOut),
+    other(Turn, Next).
+
+apply_move(state(Board, Turn), pass, state(Board, Next)) :-
+    other(Turn, Next).
+
+flip_pieces(Board, [], _, Board) :- !.
+flip_pieces(Board, [I|Is], Turn, BoardOut) :-
+    replace_at(Board, I, Turn, B1),
+    flip_pieces(B1, Is, Turn, BoardOut).
+
+terminal(state(Board, Turn), Result) :-
+    \+ has_any_real_move_for(Board, Turn),
+    other(Turn, Opp),
+    \+ has_any_real_move_for(Board, Opp),
+    !,
+    compute_result(Board, Result).
+terminal(_, ongoing).
+
+compute_result(Board, Result) :-
+    count(Board, x, Cx),
+    count(Board, o, Co),
+    (   Cx > Co -> Result = wins(x)
+    ;   Co > Cx -> Result = wins(o)
+    ;   Result = draw
+    ).
+
+evaluate(state(Board, Turn), Value) :-
+    other(Turn, Opp),
+    score_for(Board, Turn, S1),
+    score_for(Board, Opp, S2),
+    Value is S1 - S2.
+
+score_for(Board, Turn, S) :-
+    count(Board, Turn, Pieces),
+    corner_count(Board, Turn, Corners),
+    mobility(Board, Turn, Moves),
+    S is Pieces + 10*Corners + 5*Moves.
+
+count(Board, P, N) :-
+    findall(1, (member(C, Board), C == P), L),
+    length(L, N).
+
+corner_count(Board, Turn, N) :-
+    Corners = [1, 8, 57, 64],
+    findall(1, (member(I, Corners), nth1(I, Board, Turn)), L),
+    length(L, N).
+
+mobility(Board, Turn, N) :-
+    findall(I, real_move(state(Board, Turn), I), Is),
+    length(Is, N).
+
+show(state(Board, Turn)) :-
+    nl,
+    findall(I, real_move(state(Board, Turn), I), Moves),
+    letter_map(Moves, Map),
+    write('    1 2 3 4 5 6 7 8'), nl,
+    show_rows(Board, 1, Map),
+    format('Turno: ~w~n', [Turn]),
+    (   Moves == []
+    ->  true
+    ;   nl,
+        writeln('Movimientos legales:'),
+        show_move_list(Moves, Map, 1)
+    ).
+
+letter_map(Moves, Map) :-
+    findall(L-I, (nth1(N, Moves, I), nth_letter(N, L)), Map).
+
+nth_letter(N, L) :-
+    N =< 26,
+    Code is 0'a + N - 1,
+    atom_codes(L, [Code]).
+
+show_rows(_, 9, _) :- !.
+show_rows(Board, R, Map) :-
+    format('~w |', [R]),
+    show_row(Board, R, 1, Map),
+    nl,
+    R1 is R + 1,
+    show_rows(Board, R1, Map).
+
+show_row(_, _, 9, _) :- !.
+show_row(Board, R, C, Map) :-
+    rc_to_index(R, C, I),
+    nth1(I, Board, P),
+    fmt_cell(I, P, Map),
+    write('|'),
+    C1 is C + 1,
+    show_row(Board, R, C1, Map).
+
+fmt_cell(I, e, Map) :-
+    memberchk(L-I, Map),
+    !,
+    write(L).
+fmt_cell(_, e, _) :- !, write(' ').
+fmt_cell(_, x, _) :- !, write('X').
+fmt_cell(_, o, _) :- !, write('O').
+
+show_move_list([], _, _).
+show_move_list([I|Rest], Map, N) :-
+    memberchk(L-I, Map),
+    index_to_rc(I, R, C),
+    format('  ~w. ~w → (~w,~w)~n', [N, L, R, C]),
+    N1 is N + 1,
+    show_move_list(Rest, Map, N1).
+
+show_victory(state(Board, _)) :-
+    count(Board, x, Cx),
+    count(Board, o, Co),
+    build_victory_board(Cx, Co, VB),
+    nl,
+    writeln('=== Resultado final ==='),
+    write('    1 2 3 4 5 6 7 8'), nl,
+    show_victory_rows(VB, 1),
+    nl,
+    format('J1 (X): ~w~n', [Cx]),
+    format('J2 (O): ~w~n', [Co]),
+    nl,
+    (   Cx > Co -> writeln('*** ¡GANA JUGADOR 1! ***')
+    ;   Co > Cx -> writeln('*** ¡GANA JUGADOR 2! ***')
+    ;   writeln('*** EMPATE ***')
+    ),
+    nl.
+
+build_victory_board(Cx, Co, Board) :-
+    numlist(1, 64, Indices),
+    maplist(cell_for(Cx, Co), Indices, Board).
+
+cell_for(Cx, _, I, x) :- I =< Cx, !.
+cell_for(_, Co, I, o) :- I > 64 - Co, !.
+cell_for(_, _, _, e).
+
+show_victory_rows(_, 9) :- !.
+show_victory_rows(Board, R) :-
+    format('~w |', [R]),
+    show_victory_row(Board, R, 1),
+    nl,
+    R1 is R + 1,
+    show_victory_rows(Board, R1).
+
+show_victory_row(_, _, 9) :- !.
+show_victory_row(Board, R, C) :-
+    rc_to_index(R, C, I),
+    nth1(I, Board, P),
+    (   P == x -> write('X')
+    ;   P == o -> write('O')
+    ;   write(' ')
+    ),
+    write('|'),
+    C1 is C + 1,
+    show_victory_row(Board, R, C1).
+
+human_move(State, Move) :-
+    findall(I, real_move(State, I), Moves),
+    (   Moves == []
+    ->  writeln('(sin movimientos legales, pasas)'),
+        Move = pass
+    ;   length(Moves, N),
+        nth_letter(N, LastL),
+        letter_map(Moves, Map),
+        repeat,
+        format('Elige movimiento (a-~w o 1-~w): ', [LastL, N]),
+        input:read_option(Raw),
+        (   parse_move(Raw, Moves, Map, I)
+        ->  Move = place(I), !
+        ;   writeln('Movimiento inválido.'), fail
+        )
+    ).
+
+parse_move(Input, Moves, Map, I) :-
+    atom(Input),
+    (   atom_number(Input, N),
+        integer(N)
+    ->  nth1(N, Moves, I)
+    ;   downcase_atom(Input, Lower),
+        memberchk(Lower-I, Map)
+    ).
