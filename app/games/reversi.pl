@@ -258,7 +258,7 @@ human_move(State, Move) :-
         letter_map(Moves, Map),
         repeat,
         format('Elige movimiento (a-~w o 1-~w): ', [LastL, N]),
-        input:read_option(Raw),
+        input:read_move_atom(Raw),
         (   parse_move(Raw, Moves, Map, I)
         ->  Move = place(I), !
         ;   writeln('Movimiento inválido.'), fail
