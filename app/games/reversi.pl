@@ -273,3 +273,14 @@ parse_move(Input, Moves, Map, I) :-
     ;   downcase_atom(Input, Lower),
         memberchk(Lower-I, Map)
     ).
+format_move(State, place(I), Formatted) :-
+    !,
+    index_to_rc(I, R, C),
+    (   findall(J, real_move(State, J), Moves),
+        nth1(N, Moves, I),
+        nth_letter(N, L)
+    ->  format(atom(Formatted), '~w → (~w,~w)', [L, R, C])
+    ;   format(atom(Formatted), '(~w,~w)', [R, C])
+    ).
+format_move(_, pass, pass) :- !.
+format_move(_, Move, Move).

@@ -120,8 +120,9 @@ human_turn(Game, State, Who, P2Type, History, NewState, NewHistory) :-
         )
     ).
 
-hint_for(Game, State, Move) :-
-    minimax:best_move(Game, State, 3, Move).
+hint_for(Game, State, Formatted) :-
+    minimax:best_move(Game, State, 3, Move),
+    format_move_or_raw(Game, State, Move, Formatted).
 
 throw_undo(History, P2Type) :-
     can_undo(P2Type, History),
@@ -144,9 +145,23 @@ ai_turn(Game, State, Depth, Who, NewState) :-
     writeln('IA pensando...'),
     minimax:move_scores(Game, State, Depth, Scores),
     Scores = [_-TopM|_],
-    format('IA juega: ~w~n', [TopM]),
-    input:store_explain(Scores),
+    format_move_or_raw(Game, State, TopM, FmtMove),
+    format('IA juega: ~w~n', [FmtMove]),
+    format_scores(Game, State, Scores, FmtScores),
+    input:store_explain(FmtScores),
     dispatch:apply_move(Game, State, TopM, NewState).
+
+format_move_or_raw(Game, State, Move, Formatted) :-
+    (   current_predicate(Game:format_move/3),
+        catch(call(Game:format_move(State, Move, Fmt0)), _, fail)
+    ->  Formatted = Fmt0
+    ;   Formatted = Move
+    ).
+
+format_scores(_, _, [], []).
+format_scores(Game, State, [V-M|Rest], [V-F|RestF]) :-
+    format_move_or_raw(Game, State, M, F),
+    format_scores(Game, State, Rest, RestF).
 
 ai_turn_spectator(Game, State, Depth, Who, NewState) :-
     ai_turn(Game, State, Depth, Who, NewState),
