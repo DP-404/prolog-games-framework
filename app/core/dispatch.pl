@@ -1,3 +1,5 @@
+% Dynamic game dispatcher: forwards each contract call to the game's module.
+% The game name is a runtime variable, so this is pure meta-programming.
 :- module(dispatch, [
     initial_state/2, legal_move/3, apply_move/4, terminal/3,
     evaluate/3, show/2, human_move/3, first_player/2, turn/3,

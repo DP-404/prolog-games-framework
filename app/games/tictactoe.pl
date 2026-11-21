@@ -1,3 +1,5 @@
+% Tic-tac-toe on a 3x3 board, cell 1-9 reading left-to-right, top-to-bottom.
+% Heuristic: sum of (line own pieces without opponent) minus the opponent's.
 :- module(tictactoe, [
     initial_state/1, legal_move/2, apply_move/3, terminal/2,
     evaluate/2, show/1, human_move/2, first_player/1, turn/2,
@@ -7,12 +9,19 @@
 :- use_module(library(lists)).
 :- use_module('../core/input', []).
 
+% ----- State -----
+
 initial_state(state([e,e,e,e,e,e,e,e,e], x)).
 first_player(x).
 turn(state(_, T), T).
 
 swap_turn(state(Board, Turn), state(Board, Other)) :-
     other(Turn, Other).
+
+other(x, o).
+other(o, x).
+
+% ----- Moves -----
 
 legal_move(state(Board, _), position(P)) :-
     nth1(P, Board, e).
@@ -22,8 +31,7 @@ apply_move(state(Board, Turn), position(P), state(Board2, Next)) :-
     nth1(P, Board2, Turn, Rest),
     other(Turn, Next).
 
-other(x, o).
-other(o, x).
+% ----- Terminal -----
 
 terminal(state(Board, _), wins(P)) :-
     has_winner(Board, P),
@@ -47,6 +55,8 @@ has_winner(Board, P) :-
     nth1(I0, Board, P),
     P \== e,
     forall(member(I, Is), nth1(I, Board, P)).
+
+% ----- Evaluation -----
 
 evaluate(state(Board, Turn), Value) :-
     other(Turn, Opponent),
@@ -78,6 +88,8 @@ count_equal(List, X, N) :-
     findall(1, (member(C, List), C == X), Ones),
     length(Ones, N).
 
+% ----- Show -----
+
 show(state(Board, Turn)) :-
     Board = [A,B,C,D,E,F,G,H,I],
     nl,
@@ -90,6 +102,8 @@ show(state(Board, Turn)) :-
 
 fmt_cell(e) :- !, write(' ').
 fmt_cell(X) :- write(X).
+
+% ----- Human input -----
 
 human_move(state(Board, _), position(P)) :-
     repeat,

@@ -1,3 +1,7 @@
+% Nim: three piles ([3,4,5]) with misère-less normal play.
+% Take 1..N from one pile. The player who takes the last piece LOSES
+% (implemented as: the player to move when all piles are empty loses).
+% Heuristic: XOR of pile sizes (exact for Nim).
 :- module(nim, [
     initial_state/1, legal_move/2, apply_move/3, terminal/2,
     evaluate/2, show/1, human_move/2, first_player/1, turn/2,
@@ -7,12 +11,19 @@
 :- use_module(library(lists)).
 :- use_module('../core/input', []).
 
+% ----- State -----
+
 initial_state(state([3,4,5], player1)).
 first_player(player1).
 turn(state(_, T), T).
 
 swap_turn(state(Piles, Turn), state(Piles, Other)) :-
     other(Turn, Other).
+
+other(player1, player2).
+other(player2, player1).
+
+% ----- Moves -----
 
 legal_move(state(Piles, _), remove(I, N)) :-
     nth1(I, Piles, Size),
@@ -26,14 +37,15 @@ apply_move(state(Piles, Turn), remove(I, N), state(Piles2, Next)) :-
     nth1(I, Piles2, New, Rest),
     other(Turn, Next).
 
-other(player1, player2).
-other(player2, player1).
+% ----- Terminal -----
 
 terminal(state(Piles, Turn), wins(Winner)) :-
     sum_list(Piles, 0),
     !,
     other(Turn, Winner).
 terminal(_, ongoing).
+
+% ----- Evaluation -----
 
 evaluate(state(Piles, _), Value) :-
     sum_list(Piles, Total),
@@ -48,6 +60,8 @@ xor_list([H|T], X) :-
     xor_list(T, X0),
     X is H xor X0.
 
+% ----- Show -----
+
 show(state(Piles, Turn)) :-
     nl,
     show_piles(Piles, 1),
@@ -58,6 +72,8 @@ show_piles([H|T], I) :-
     format('  Montón ~w: ~w~n', [I, H]),
     I1 is I + 1,
     show_piles(T, I1).
+
+% ----- Human input -----
 
 human_move(state(Piles, _), remove(I, N)) :-
     length(Piles, Len),

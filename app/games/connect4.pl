@@ -1,3 +1,6 @@
+% Connect 4 on a 6x7 board. Cell index = (Row-1)*7 + Col.
+% Move order [4,3,5,2,6,1,7] tries the center first, improving alpha-beta.
+% Heuristic: for each 4-window, score own pieces if uncontested.
 :- module(connect4, [
     initial_state/1, legal_move/2, apply_move/3, terminal/2,
     evaluate/2, show/1, human_move/2, first_player/1, turn/2,
@@ -6,6 +9,8 @@
 
 :- use_module(library(lists)).
 :- use_module('../core/input', []).
+
+% ----- State -----
 
 initial_state(state([
     e,e,e,e,e,e,e,
@@ -24,13 +29,15 @@ swap_turn(state(Board, Turn), state(Board, Other)) :- other(Turn, Other).
 other(x, o).
 other(o, x).
 
+% ----- Moves -----
+
+move_order([4,3,5,2,6,1,7]).
+
 legal_move(state(Board, _), drop(Col)) :-
     move_order(Order),
     member(Col, Order),
     column_count(Board, Col, K),
     K < 6.
-
-move_order([4,3,5,2,6,1,7]).
 
 apply_move(state(Board, Turn), drop(Col), state(Board2, Next)) :-
     column_count(Board, Col, K),
@@ -52,6 +59,8 @@ col_indexes(Col, [I1, I2, I3, I4, I5, I6]) :-
     I4 is Col + 21,
     I5 is Col + 28,
     I6 is Col + 35.
+
+% ----- Terminal -----
 
 terminal(state(Board, _), wins(P)) :- winner(Board, P), !.
 terminal(state(Board, _), draw) :- \+ member(e, Board), !.
@@ -77,6 +86,8 @@ line([I1, I2, I3, I4]) :-
     ;   between(4, 6, R), between(1, 4, C),
         I1 is (R-1)*7 + C, I2 is I1-6, I3 is I1-12, I4 is I1-18
     ).
+
+% ----- Evaluation -----
 
 evaluate(state(Board, Turn), Value) :-
     other(Turn, Opp),
@@ -108,6 +119,8 @@ weight(1, 1).
 weight(2, 10).
 weight(3, 50).
 
+% ----- Show -----
+
 show(state(Board, Turn)) :-
     nl,
     write(' 1 2 3 4 5 6 7'), nl,
@@ -136,6 +149,7 @@ show_row(Board, I, End, Highlight) :-
     I1 is I + 1,
     show_row(Board, I1, End, Highlight).
 
+% Winning line is shown in uppercase (X/O), rest lowercase (x/o).
 fmt_cell(I, C, Highlight) :-
     (   memberchk(I, Highlight)
     ->  fmt_winner(C)
@@ -149,6 +163,8 @@ fmt_winner(e) :- !, write(' ').
 fmt_normal(e) :- !, write(' ').
 fmt_normal(x) :- !, write('x').
 fmt_normal(o) :- !, write('o').
+
+% ----- Human input -----
 
 human_move(state(Board, _), drop(Col)) :-
     repeat,

@@ -1,3 +1,5 @@
+% Declarative game registry: the single source of truth for available games.
+% Adding a game = one game/3 fact + the game module file.
 :- module(registry, [game/3, games/1, load_game/1]).
 
 :- dynamic base_dir/1.
@@ -15,6 +17,7 @@ game(reversi,       'games/reversi.pl',     'Jugar Reversi').
 games(List) :-
     findall(N, game(N, _, _), List).
 
+% Lazy load: only loads a game module the first time it is referenced.
 load_game(Name) :-
     game(Name, Path, _),
     (   current_module(Name)

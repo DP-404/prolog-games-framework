@@ -1,3 +1,7 @@
+% Plunit suite covering the contract of every game, plus the internal
+% state-management predicates of core/input.pl.
+% Run with:
+%   swipl -g "load_files('tests.pl'), run_tests, halt" -t halt -q
 :- module(tests, []).
 
 :- use_module(library(plunit)).

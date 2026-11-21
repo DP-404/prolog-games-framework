@@ -1,9 +1,12 @@
+% Main entry point: menu, session loop, turn dispatch, result display.
 :- use_module(core/registry).
 :- use_module(core/dispatch).
 :- use_module(search/minimax).
 :- use_module(core/input).
 
 :- initialization(main, main).
+
+% ----- Startup -----
 
 main :-
     forall(registry:game(N, _, _),
@@ -12,6 +15,8 @@ main :-
         ;   format('Warning: could not load ~w~n', [N])
         )),
     start(stats(0, 0, 0)).
+
+% ----- Main menu -----
 
 start(Stats) :-
     nl,
@@ -50,7 +55,16 @@ show_stats(stats(W1, W2, D)) :-
         format('[ Victorias J1: ~w | J2: ~w | Empates: ~w ]~n', [W1, W2, D])
     ).
 
+% ----- Session: one full game -----
+
 play(Game, StatsIn, StatsOut) :-
+    configure_session(Game, P2Type, Depth, State1),
+    game_loop(Game, State1, Depth, P2Type, [], Result, FinalState),
+    show_result(Result, Game, FinalState),
+    update_stats(Game, StatsIn, Result, StatsOut),
+    pause.
+
+configure_session(Game, P2Type, Depth, State1) :-
     input:clear_explain,
     input:clear_hint_provider,
     input:clear_undo_handler,
@@ -65,12 +79,13 @@ play(Game, StatsIn, StatsOut) :-
     (   Starter == player2
     ->  dispatch:swap_turn(Game, State0, State1)
     ;   State1 = State0
-    ),
-    game_loop(Game, State1, Depth, P2Type, [], Result, FinalState),
-    show_result(Result, Game, FinalState),
-    update_stats(Game, StatsIn, Result, StatsOut),
+    ).
+
+pause :-
     nl, write('Pulsa Enter para volver al menú...'), nl,
     read_line_to_string(user_input, _).
+
+% ----- Game loop -----
 
 game_loop(Game, State, Depth, P2Type, History, Result, FinalState) :-
     dispatch:show(Game, State),
@@ -78,31 +93,37 @@ game_loop(Game, State, Depth, P2Type, History, Result, FinalState) :-
     ->  Result = Res,
         FinalState = State
     ;   whose_turn(Game, State, Who),
-        (   P2Type == ai_ai
-        ->  ai_turn_spectator(Game, State, Depth, Who, State1),
-            game_loop(Game, State1, Depth, P2Type, [State|History], Result, FinalState)
-        ;   (Who == player1 ; P2Type == human)
-        ->  (   catch(
-                    human_turn(Game, State, Who, P2Type, History, State1, History1),
-                    undo_requested,
-                    State1 = undo_requested
-                )
-            ->  (   State1 == undo_requested
-                ->  undo(P2Type, History, State2, History2),
-                    game_loop(Game, State2, Depth, P2Type, History2, Result, FinalState)
-                ;   game_loop(Game, State1, Depth, P2Type, History1, Result, FinalState)
-                )
-            ;   fail
-            )
-        ;   ai_turn(Game, State, Depth, Who, State1),
-            game_loop(Game, State1, Depth, P2Type, [State|History], Result, FinalState)
-        )
+        play_turn(Game, State, Depth, P2Type, History, Who, Result, FinalState)
+    ).
+
+play_turn(Game, State, Depth, P2Type, History, Who, Result, FinalState) :-
+    (   P2Type == ai_ai
+    ->  ai_turn_spectator(Game, State, Depth, Who, State1),
+        game_loop(Game, State1, Depth, P2Type, [State|History], Result, FinalState)
+    ;   (Who == player1 ; P2Type == human)
+    ->  human_play(Game, State, Depth, P2Type, History, Who, Result, FinalState)
+    ;   ai_turn(Game, State, Depth, Who, State1),
+        game_loop(Game, State1, Depth, P2Type, [State|History], Result, FinalState)
     ).
 
 whose_turn(Game, State, Who) :-
     dispatch:turn(Game, State, T),
     dispatch:first_player(Game, First),
     ( T == First -> Who = player1 ; Who = player2 ).
+
+% ----- Human turn (with undo) -----
+
+human_play(Game, State, Depth, P2Type, History, Who, Result, FinalState) :-
+    catch(
+        human_turn(Game, State, Who, P2Type, History, State1, History1),
+        undo_requested,
+        State1 = undo_requested
+    ),
+    (   State1 == undo_requested
+    ->  undo(P2Type, History, State2, History2),
+        game_loop(Game, State2, Depth, P2Type, History2, Result, FinalState)
+    ;   game_loop(Game, State1, Depth, P2Type, History1, Result, FinalState)
+    ).
 
 human_turn(Game, State, Who, P2Type, History, NewState, NewHistory) :-
     player_label(Who, Label),
@@ -124,20 +145,23 @@ hint_for(Game, State, Formatted) :-
     minimax:best_move(Game, State, 3, Move),
     format_move_or_raw(Game, State, Move, Formatted).
 
+% ----- Undo -----
+
 throw_undo(History, P2Type) :-
     can_undo(P2Type, History),
     !.
 
+% In PvE, undo rewinds both the human's move and the AI's reply.
 can_undo(ai, History) :-
     length(History, L), L >= 2.
+% In PvP, undo rewinds one move (the previous player can replay).
 can_undo(human, History) :-
     History \== [].
 
 undo(ai, [_, S0|Rest], S0, Rest) :- !.
 undo(human, [S0|Rest], S0, Rest) :- !.
 
-player_label(player1, 'Jugador 1').
-player_label(player2, 'Jugador 2').
+% ----- AI turn -----
 
 ai_turn(Game, State, Depth, Who, NewState) :-
     player_label(Who, Label),
@@ -151,6 +175,14 @@ ai_turn(Game, State, Depth, Who, NewState) :-
     input:store_explain(FmtScores),
     dispatch:apply_move(Game, State, TopM, NewState).
 
+ai_turn_spectator(Game, State, Depth, Who, NewState) :-
+    ai_turn(Game, State, Depth, Who, NewState),
+    write('Pulsa Enter para el siguiente movimiento...'),
+    nl,
+    read_line_to_string(user_input, _).
+
+% ----- Move formatting (uses optional game:format_move/3) -----
+
 format_move_or_raw(Game, State, Move, Formatted) :-
     (   current_predicate(Game:format_move/3),
         catch(call(Game:format_move(State, Move, Fmt0)), _, fail)
@@ -158,16 +190,16 @@ format_move_or_raw(Game, State, Move, Formatted) :-
     ;   Formatted = Move
     ).
 
-format_scores(_, _, [], []).
-format_scores(Game, State, [V-M|Rest], [V-F|RestF]) :-
-    format_move_or_raw(Game, State, M, F),
-    format_scores(Game, State, Rest, RestF).
+format_scores(Game, State, Scores, FmtScores) :-
+    (   current_predicate(Game:format_move/3)
+    ->  maplist(format_one(Game, State), Scores, FmtScores)
+    ;   FmtScores = Scores
+    ).
 
-ai_turn_spectator(Game, State, Depth, Who, NewState) :-
-    ai_turn(Game, State, Depth, Who, NewState),
-    write('Pulsa Enter para el siguiente movimiento...'),
-    nl,
-    read_line_to_string(user_input, _).
+format_one(Game, State, V-M, V-F) :-
+    call(Game:format_move(State, M, F)).
+
+% ----- Result display (uses optional game:show_victory/1) -----
 
 show_result(Result, Game, FinalState) :-
     (   current_predicate(Game:show_victory/1)
@@ -185,6 +217,8 @@ default_result(wins(Winner), Game) :-
 default_result(draw, _) :-
     nl, writeln('*** EMPATE ***'), nl.
 
+% ----- Session statistics -----
+
 update_stats(Game, stats(W1, W2, D), Result, StatsOut) :-
     (   Result == draw
     ->  Dn is D + 1,
@@ -199,6 +233,8 @@ update_stats(Game, stats(W1, W2, D), Result, StatsOut) :-
         )
     ).
 
+% ----- Configuration prompts -----
+
 ask_player2_type(P2Type) :-
     writeln('¿Quién juega como Jugador 2?'),
     writeln('1. Humano'),
@@ -212,6 +248,7 @@ ask_player2_type(P2Type) :-
     ;   writeln('Opción inválida.'), ask_player2_type(P2Type)
     ).
 
+% Returns an abstract player1|player2, independent of the game's own turn atoms.
 ask_who_starts(Starter) :-
     writeln('¿Quién empieza?'),
     writeln('1. Jugador 1'),
@@ -249,3 +286,6 @@ game_base_depth(Game, Base) :-
     ->  call(Game:search_depth(Base))
     ;   Base = 8
     ).
+
+player_label(player1, 'Jugador 1').
+player_label(player2, 'Jugador 2').

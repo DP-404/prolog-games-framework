@@ -1,11 +1,21 @@
+% Reversi (Othello) on an 8x8 board. Cell index = (R-1)*8 + C.
+% e = empty, x / o = pieces. Placing flips opponent pieces in any direction
+% where they are bracketed by own pieces. Pass when no legal move exists.
+% Heuristic: pieces + 10*corner_pieces + 5*available_moves.
+%
+% Optional contract (main.pl uses current_predicate to detect):
+%   format_move/3    - human-readable move string
+%   show_victory/1   - end-of-game visualization
 :- module(reversi, [
     initial_state/1, legal_move/2, apply_move/3, terminal/2,
     evaluate/2, show/1, human_move/2, first_player/1, turn/2,
-    swap_turn/2, search_depth/1
+    swap_turn/2, search_depth/1, format_move/3, show_victory/1
 ]).
 
 :- use_module(library(lists)).
 :- use_module('../core/input', []).
+
+% ----- State -----
 
 initial_state(state(Board, x)) :- initial_board(Board).
 
@@ -17,6 +27,8 @@ swap_turn(state(B, T), state(B, O)) :- other(T, O).
 
 other(x, o).
 other(o, x).
+
+% ----- Board utilities -----
 
 initial_board(B) :-
     numlist(1, 64, Is),
@@ -43,33 +55,46 @@ replace_at(Board, I, NewVal, NewBoard) :-
     nth1(I, Board, _, Rest),
     nth1(I, NewBoard, NewVal, Rest).
 
+% ----- Directions -----
+
 dir(-1, -1). dir(-1, 0). dir(-1, 1).
 dir( 0, -1).             dir( 0, 1).
 dir( 1, -1). dir( 1, 0). dir( 1, 1).
+
+% ----- Flip logic -----
 
 flipped_in_dir(Board, I, DR, DC, Turn, Flipped) :-
     index_to_rc(I, R, C),
     other(Turn, Opp),
     walk_collect(Board, R, C, DR, DC, Opp, Turn, [], Flipped).
 
+% Walks in one direction. Accumulates opponent indices until it hits a
+% own piece (success) or anything else (failure).
 walk_collect(Board, R, C, DR, DC, Opp, Turn, Acc, Flipped) :-
     R1 is R + DR, C1 is C + DC,
-    (   in_board(R1, C1)
-    ->  rc_to_index(R1, C1, I1),
-        nth1(I1, Board, P1),
-        (   P1 == Opp
-        ->  walk_collect(Board, R1, C1, DR, DC, Opp, Turn, [I1|Acc], Flipped)
-        ;   P1 == Turn, Acc \== []
-        ->  reverse(Acc, Flipped)
-        ;   fail
-        )
-    ;   fail
+    in_board(R1, C1),
+    rc_to_index(R1, C1, I1),
+    nth1(I1, Board, P1),
+    (   P1 == Opp
+    ->  walk_collect(Board, R1, C1, DR, DC, Opp, Turn, [I1|Acc], Flipped)
+    ;   P1 == Turn, Acc \== []
+    ->  reverse(Acc, Flipped)
     ).
 
 all_flips(Board, I, Turn, Flips) :-
     findall(F, (dir(DR, DC), flipped_in_dir(Board, I, DR, DC, Turn, F)), Lists),
     append(Lists, Flips).
 
+flip_pieces(Board, [], _, Board) :- !.
+flip_pieces(Board, [I|Is], Turn, BoardOut) :-
+    replace_at(Board, I, Turn, B1),
+    flip_pieces(B1, Is, Turn, BoardOut).
+
+% ----- Legal moves -----
+
+% A "real move" is placing a piece at an empty cell that flips at least one
+% opponent piece in some direction. This is the single source of truth for
+% move legality; has_any_real_move_for/2 reuses it.
 real_move(state(Board, Turn), I) :-
     nth1(I, Board, e),
     once((dir(DR, DC),
@@ -77,20 +102,19 @@ real_move(state(Board, Turn), I) :-
           Flipped \== [])).
 
 has_any_real_move_for(Board, Turn) :-
-    nth1(I, Board, e),
-    dir(DR, DC),
-    flipped_in_dir(Board, I, DR, DC, Turn, Flipped),
-    Flipped \== [],
-    !.
+    once(real_move(state(Board, Turn), _)).
 
 legal_move(State, place(I)) :-
     real_move(State, I).
 
+% Pass is legal only when we have no moves AND the opponent does.
 legal_move(state(Board, Turn), pass) :-
     \+ has_any_real_move_for(Board, Turn),
     other(Turn, Opp),
     has_any_real_move_for(Board, Opp),
     !.
+
+% ----- Apply -----
 
 apply_move(state(Board, Turn), place(I), state(BoardOut, Next)) :-
     all_flips(Board, I, Turn, Flips),
@@ -101,10 +125,7 @@ apply_move(state(Board, Turn), place(I), state(BoardOut, Next)) :-
 apply_move(state(Board, Turn), pass, state(Board, Next)) :-
     other(Turn, Next).
 
-flip_pieces(Board, [], _, Board) :- !.
-flip_pieces(Board, [I|Is], Turn, BoardOut) :-
-    replace_at(Board, I, Turn, B1),
-    flip_pieces(B1, Is, Turn, BoardOut).
+% ----- Terminal -----
 
 terminal(state(Board, Turn), Result) :-
     \+ has_any_real_move_for(Board, Turn),
@@ -121,6 +142,8 @@ compute_result(Board, Result) :-
     ;   Co > Cx -> Result = wins(o)
     ;   Result = draw
     ).
+
+% ----- Evaluation -----
 
 evaluate(state(Board, Turn), Value) :-
     other(Turn, Opp),
@@ -147,6 +170,8 @@ mobility(Board, Turn, N) :-
     findall(I, real_move(state(Board, Turn), I), Is),
     length(Is, N).
 
+% ----- Show -----
+
 show(state(Board, Turn)) :-
     nl,
     findall(I, real_move(state(Board, Turn), I), Moves),
@@ -161,6 +186,7 @@ show(state(Board, Turn)) :-
         show_move_list(Moves, Map, 1)
     ).
 
+% Legal cells are labeled a, b, c, ... to make them visible on the board.
 letter_map(Moves, Map) :-
     findall(L-I, (nth1(N, Moves, I), nth_letter(N, L)), Map).
 
@@ -186,6 +212,7 @@ show_row(Board, R, C, Map) :-
     C1 is C + 1,
     show_row(Board, R, C1, Map).
 
+% Empty legal cells are shown with their letter, not a blank.
 fmt_cell(I, e, Map) :-
     memberchk(L-I, Map),
     !,
@@ -201,6 +228,8 @@ show_move_list([I|Rest], Map, N) :-
     format('  ~w. ~w → (~w,~w)~n', [N, L, R, C]),
     N1 is N + 1,
     show_move_list(Rest, Map, N1).
+
+% ----- Optional: victory visualization -----
 
 show_victory(state(Board, _)) :-
     count(Board, x, Cx),
@@ -220,6 +249,7 @@ show_victory(state(Board, _)) :-
     ),
     nl.
 
+% Bars of pieces: first Cx cells are x, last Co cells are o, gap in middle.
 build_victory_board(Cx, Co, Board) :-
     numlist(1, 64, Indices),
     maplist(cell_for(Cx, Co), Indices, Board).
@@ -248,6 +278,22 @@ show_victory_row(Board, R, C) :-
     C1 is C + 1,
     show_victory_row(Board, R, C1).
 
+% ----- Optional: readable move format -----
+
+format_move(State, place(I), Formatted) :-
+    !,
+    index_to_rc(I, R, C),
+    (   findall(J, real_move(State, J), Moves),
+        nth1(N, Moves, I),
+        nth_letter(N, L)
+    ->  format(atom(Formatted), '~w → (~w,~w)', [L, R, C])
+    ;   format(atom(Formatted), '(~w,~w)', [R, C])
+    ).
+format_move(_, pass, pass) :- !.
+format_move(_, Move, Move).
+
+% ----- Human input -----
+
 human_move(State, Move) :-
     findall(I, real_move(State, I), Moves),
     (   Moves == []
@@ -265,6 +311,7 @@ human_move(State, Move) :-
         )
     ).
 
+% Accepts either a letter (a..) or a number (1..N) matching the move list.
 parse_move(Input, Moves, Map, I) :-
     atom(Input),
     (   atom_number(Input, N),
@@ -273,14 +320,3 @@ parse_move(Input, Moves, Map, I) :-
     ;   downcase_atom(Input, Lower),
         memberchk(Lower-I, Map)
     ).
-format_move(State, place(I), Formatted) :-
-    !,
-    index_to_rc(I, R, C),
-    (   findall(J, real_move(State, J), Moves),
-        nth1(N, Moves, I),
-        nth_letter(N, L)
-    ->  format(atom(Formatted), '~w → (~w,~w)', [L, R, C])
-    ;   format(atom(Formatted), '(~w,~w)', [R, C])
-    ).
-format_move(_, pass, pass) :- !.
-format_move(_, Move, Move).
