@@ -232,11 +232,14 @@ test(cmd_explain_slash) :- assertion(input:parse_command('/explain', explain)).
 test(cmd_explain_alias) :- assertion(input:parse_command('?', explain)).
 test(cmd_undo_slash)    :- assertion(input:parse_command('/undo', undo)).
 test(cmd_undo_alias)    :- assertion(input:parse_command('-', undo)).
+test(cmd_resign)        :- assertion(input:parse_command('/resign', resign)).
+test(cmd_surrender_alias):- assertion(input:parse_command('/surrender', resign)).
 test(cmd_exit)          :- assertion(input:parse_command('/exit', exit)).
 test(cmd_quit_alias)    :- assertion(input:parse_command('/quit', exit)).
 test(cmd_unknown_fails) :- assertion(\+ input:parse_command('/foo', _)).
 test(cmd_number_fails)  :- assertion(\+ input:parse_command('42', _)).
 test(cmd_letter_fails)  :- assertion(\+ input:parse_command('a', _)).
-test(cmd_exit_throws, [throws(exit_game)]) :- input:run_command(exit).
+test(cmd_exit_throws, [throws(exit_game)])          :- input:run_command(exit).
+test(cmd_resign_throws, [throws(resign_requested)]) :- input:run_command(resign).
 
 :- end_tests(commands).

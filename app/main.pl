@@ -60,17 +60,33 @@ show_stats(stats(W1, W2, D)) :-
 play(Game, StatsIn, StatsOut) :-
     configure_session(Game, P2Type, Depth, State1),
     catch(
-        game_loop(Game, State1, Depth, P2Type, [], Result, FinalState),
-        exit_game,
-        Result = abandoned
+        catch(
+            game_loop(Game, State1, Depth, P2Type, [], Result, FinalState),
+            exit_game,
+            Result = abandoned
+        ),
+        resign(Who),
+        Result = resigned(Who)
     ),
-    (   Result == abandoned
-    ->  writeln('Partida abandonada.'),
-        StatsOut = StatsIn
-    ;   show_result(Result, Game, FinalState),
-        update_stats(Game, StatsIn, Result, StatsOut)
-    ),
+    handle_play_result(Result, Game, FinalState, StatsIn, StatsOut),
     pause.
+
+handle_play_result(abandoned, _, _, Stats, Stats) :- !,
+    writeln('Partida abandonada.').
+handle_play_result(resigned(Who), Game, _, StatsIn, StatsOut) :- !,
+    opponent_of(Who, Opp),
+    player_label(Who, WhoLabel),
+    player_label(Opp, OppLabel),
+    nl,
+    format('~w se rinde.~n', [WhoLabel]),
+    format('*** ¡GANA ~w! ***~n~n', [OppLabel]),
+    update_stats(Game, StatsIn, wins(Opp), StatsOut).
+handle_play_result(Result, Game, FinalState, StatsIn, StatsOut) :-
+    show_result(Result, Game, FinalState),
+    update_stats(Game, StatsIn, Result, StatsOut).
+
+opponent_of(player1, player2).
+opponent_of(player2, player1).
 
 configure_session(Game, P2Type, Depth, State1) :-
     input:clear_explain,
@@ -119,13 +135,21 @@ whose_turn(Game, State, Who) :-
     dispatch:first_player(Game, First),
     ( T == First -> Who = player1 ; Who = player2 ).
 
-% ----- Human turn (with undo) -----
+% ----- Human turn (with undo, resign) -----
 
+% Two nested catches:
+%   inner: undo_requested -> State1 = undo_requested (handled locally)
+%   outer: resign_requested -> throw(resign(Who)) (bubbles to play/3)
+% exit_game is not caught here; it bubbles straight to play/3.
 human_play(Game, State, Depth, P2Type, History, Who, Result, FinalState) :-
     catch(
-        human_turn(Game, State, Who, P2Type, History, State1, History1),
-        undo_requested,
-        State1 = undo_requested
+        catch(
+            human_turn(Game, State, Who, P2Type, History, State1, History1),
+            undo_requested,
+            State1 = undo_requested
+        ),
+        resign_requested,
+        throw(resign(Who))
     ),
     (   State1 == undo_requested
     ->  undo(P2Type, History, State2, History2),

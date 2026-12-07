@@ -29,6 +29,7 @@ Durante el turno humano, el prompt de movimiento acepta:
 - `/hint` o `!` → sugerencia del mejor movimiento.
 - `/explain` o `?` → ranking de la última decisión de la IA.
 - `/undo` o `-` → deshacer el último movimiento.
+- `/resign` o `/surrender` → te rindes; cuenta como derrota.
 - `/exit` → abandonar la partida actual (no cuenta en estadísticas).
 
 El menú acumula estadísticas de la sesión (victorias J1 / J2 / empates) y las

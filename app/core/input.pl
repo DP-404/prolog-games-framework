@@ -1,7 +1,7 @@
 % Console input with UI-side state and a small command language.
-% Commands (? ! - and /help /hint /explain /undo /exit) are interpreted
-% by read_move_atom/1 and read_move/1. read_integer/1 and read_option/1
-% are command-free (used by menus and config prompts).
+% Commands (? ! - and /help /hint /explain /undo /resign /exit) are
+% interpreted by read_move_atom/1 and read_move/1. read_integer/1 and
+% read_option/1 are command-free (used by menus and config prompts).
 :- module(input, [read_integer/1, read_option/1, read_move/1, read_move_atom/1,
                   store_explain/1, clear_explain/0,
                   register_hint_provider/1, clear_hint_provider/0,
@@ -72,6 +72,8 @@ parse_command('/?', help).
 parse_command('/hint', hint).
 parse_command('/explain', explain).
 parse_command('/undo', undo).
+parse_command('/resign', resign).
+parse_command('/surrender', resign).
 parse_command('/exit', exit).
 parse_command('/quit', exit).
 
@@ -79,15 +81,17 @@ run_command(help)    :- show_help.
 run_command(hint)    :- show_last_hint.
 run_command(explain) :- show_last_explain.
 run_command(undo)    :- handle_undo.
+run_command(resign)  :- throw(resign_requested).
 run_command(exit)    :- throw(exit_game).
 
 show_help :-
     writeln('  Comandos disponibles:'),
-    writeln('    /help     esta ayuda'),
-    writeln('    /hint     sugiere el mejor movimiento (alias: !)'),
-    writeln('    /explain  ranking de la última decisión de la IA (alias: ?)'),
-    writeln('    /undo     deshace el último movimiento (alias: -)'),
-    writeln('    /exit     abandona la partida actual'),
+    writeln('    /help       esta ayuda'),
+    writeln('    /hint       sugiere el mejor movimiento (alias: !)'),
+    writeln('    /explain    ranking de la última decisión de la IA (alias: ?)'),
+    writeln('    /undo       deshace el último movimiento (alias: -)'),
+    writeln('    /resign     te rindes; la partida cuenta como derrota'),
+    writeln('    /exit       abandona la partida actual (no cuenta en stats)'),
     write('  > ').
 
 % ----- Move reads (interpret commands, then return the raw atom) -----
