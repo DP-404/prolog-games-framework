@@ -59,9 +59,17 @@ show_stats(stats(W1, W2, D)) :-
 
 play(Game, StatsIn, StatsOut) :-
     configure_session(Game, P2Type, Depth, State1),
-    game_loop(Game, State1, Depth, P2Type, [], Result, FinalState),
-    show_result(Result, Game, FinalState),
-    update_stats(Game, StatsIn, Result, StatsOut),
+    catch(
+        game_loop(Game, State1, Depth, P2Type, [], Result, FinalState),
+        exit_game,
+        Result = abandoned
+    ),
+    (   Result == abandoned
+    ->  writeln('Partida abandonada.'),
+        StatsOut = StatsIn
+    ;   show_result(Result, Game, FinalState),
+        update_stats(Game, StatsIn, Result, StatsOut)
+    ),
     pause.
 
 configure_session(Game, P2Type, Depth, State1) :-

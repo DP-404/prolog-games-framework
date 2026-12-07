@@ -1,5 +1,5 @@
 % Plunit suite covering the contract of every game, plus the internal
-% state-management predicates of core/input.pl.
+% state-management predicates of core/input.pl and the command language.
 % Run with:
 %   swipl -g "load_files('tests.pl'), run_tests, halt" -t halt -q
 :- module(tests, []).
@@ -220,3 +220,23 @@ test(store_explain_roundtrip) :-
     assertion(\+ input:last_explain(_)).
 
 :- end_tests(input_handlers).
+
+% ----- Command language -----
+:- begin_tests(commands).
+
+test(cmd_help)          :- assertion(input:parse_command('/help', help)).
+test(cmd_help_alias)    :- assertion(input:parse_command('/?', help)).
+test(cmd_hint_slash)    :- assertion(input:parse_command('/hint', hint)).
+test(cmd_hint_alias)    :- assertion(input:parse_command('!', hint)).
+test(cmd_explain_slash) :- assertion(input:parse_command('/explain', explain)).
+test(cmd_explain_alias) :- assertion(input:parse_command('?', explain)).
+test(cmd_undo_slash)    :- assertion(input:parse_command('/undo', undo)).
+test(cmd_undo_alias)    :- assertion(input:parse_command('-', undo)).
+test(cmd_exit)          :- assertion(input:parse_command('/exit', exit)).
+test(cmd_quit_alias)    :- assertion(input:parse_command('/quit', exit)).
+test(cmd_unknown_fails) :- assertion(\+ input:parse_command('/foo', _)).
+test(cmd_number_fails)  :- assertion(\+ input:parse_command('42', _)).
+test(cmd_letter_fails)  :- assertion(\+ input:parse_command('a', _)).
+test(cmd_exit_throws, [throws(exit_game)]) :- input:run_command(exit).
+
+:- end_tests(commands).

@@ -1,13 +1,12 @@
-% Console input with UI-side state:
-%   - last_explain/1: last AI score list, for the '?' command.
-%   - hint_provider/1: registered callback for the '!' command.
-%   - undo_handler/1: registered callback for the '-' command.
-% read_move_atom/1 and read_move/1 interpret these commands; read_integer/1
-% and read_option/1 are command-free (used by menus and config prompts).
+% Console input with UI-side state and a small command language.
+% Commands (? ! - and /help /hint /explain /undo /exit) are interpreted
+% by read_move_atom/1 and read_move/1. read_integer/1 and read_option/1
+% are command-free (used by menus and config prompts).
 :- module(input, [read_integer/1, read_option/1, read_move/1, read_move_atom/1,
                   store_explain/1, clear_explain/0,
                   register_hint_provider/1, clear_hint_provider/0,
-                  register_undo_handler/1, clear_undo_handler/0]).
+                  register_undo_handler/1, clear_undo_handler/0,
+                  parse_command/2, run_command/1]).
 
 :- dynamic last_explain/1.
 :- dynamic hint_provider/1.
@@ -60,23 +59,52 @@ read_option(S) :-
     ;   atom_string(S, S0)
     ).
 
-% ----- Move reads (interpret ?, !, -) -----
+% ----- Command parsing -----
+
+% Maps user input to a command atom. Aliases (? ! -) preserved for
+% backward compatibility. Fails for anything that is not a command,
+% leaving the caller to interpret the input as a move value.
+parse_command('?', explain).
+parse_command('!', hint).
+parse_command('-', undo).
+parse_command('/help', help).
+parse_command('/?', help).
+parse_command('/hint', hint).
+parse_command('/explain', explain).
+parse_command('/undo', undo).
+parse_command('/exit', exit).
+parse_command('/quit', exit).
+
+run_command(help)    :- show_help.
+run_command(hint)    :- show_last_hint.
+run_command(explain) :- show_last_explain.
+run_command(undo)    :- handle_undo.
+run_command(exit)    :- throw(exit_game).
+
+show_help :-
+    writeln('  Comandos disponibles:'),
+    writeln('    /help     esta ayuda'),
+    writeln('    /hint     sugiere el mejor movimiento (alias: !)'),
+    writeln('    /explain  ranking de la última decisión de la IA (alias: ?)'),
+    writeln('    /undo     deshace el último movimiento (alias: -)'),
+    writeln('    /exit     abandona la partida actual'),
+    write('  > ').
+
+% ----- Move reads (interpret commands, then return the raw atom) -----
 
 read_move_atom(S) :-
     read_line_to_string(user_input, S0),
     (   S0 == end_of_file
     ->  S = end_of_file
-    ;   atom_string(S, S0),
-        (   S == '?'
-        ->  show_last_explain,
+    ;   atom_string(Raw, S0),
+        downcase_atom(Raw, Lower),
+        (   parse_command(Lower, Cmd)
+        ->  run_command(Cmd),
             read_move_atom(S)
-        ;   S == '!'
-        ->  show_last_hint,
+        ;   atom_concat('/', _, Lower)
+        ->  writeln('  Comando desconocido. /help para ver comandos.'),
             read_move_atom(S)
-        ;   S == '-'
-        ->  handle_undo,
-            read_move_atom(S)
-        ;   true
+        ;   S = Lower
         )
     ).
 
@@ -88,6 +116,8 @@ read_move(N) :-
     ->  true
     ;   N = none
     ).
+
+% ----- Command implementations -----
 
 show_last_explain :-
     (   last_explain(Scores)
@@ -107,12 +137,14 @@ show_last_hint :-
         write('  > ')
     ).
 
-% The undo handler is expected to throw(undo_requested) on success.
+% Throws undo_requested on success. Fails quietly on unavailable undo.
 handle_undo :-
     (   undo_handler(G)
     ->  (   catch(call(G), _, fail)
         ->  throw(undo_requested)
-        ;   writeln('  (no se puede deshacer)')
+        ;   writeln('  (no se puede deshacer)'),
+            write('  > ')
         )
-    ;   writeln('  (undo no disponible en este contexto)')
+    ;   writeln('  (undo no disponible en este contexto)'),
+        write('  > ')
     ).

@@ -25,9 +25,11 @@ El menú principal permite:
 Durante el turno humano, el prompt de movimiento acepta:
 
 - Un número o letra → movimiento.
-- `?` → ranking de la última decisión de la IA (con puntuaciones).
-- `!` → sugerencia del mejor movimiento para el jugador actual.
-- `-` → deshacer el último movimiento.
+- `/help` → lista de comandos disponibles.
+- `/hint` o `!` → sugerencia del mejor movimiento.
+- `/explain` o `?` → ranking de la última decisión de la IA.
+- `/undo` o `-` → deshacer el último movimiento.
+- `/exit` → abandonar la partida actual (no cuenta en estadísticas).
 
 El menú acumula estadísticas de la sesión (victorias J1 / J2 / empates) y las
 muestra al volver tras cada partida.
