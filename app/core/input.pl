@@ -44,7 +44,7 @@ clear_undo_handler :-
 read_integer(N) :-
     read_line_to_string(user_input, S0),
     (   S0 == end_of_file
-    ->  N = end_of_file
+    ->  throw(exit_game)
     ;   atom_string(S, S0),
         (   atom_number(S, N)
         ->  true
@@ -55,7 +55,7 @@ read_integer(N) :-
 read_option(S) :-
     read_line_to_string(user_input, S0),
     (   S0 == end_of_file
-    ->  S = end_of_file
+    ->  throw(exit_game)
     ;   atom_string(S, S0)
     ).
 
@@ -99,7 +99,7 @@ show_help :-
 read_move_atom(S) :-
     read_line_to_string(user_input, S0),
     (   S0 == end_of_file
-    ->  S = end_of_file
+    ->  throw(exit_game)
     ;   atom_string(Raw, S0),
         downcase_atom(Raw, Lower),
         (   parse_command(Lower, Cmd)
@@ -114,9 +114,7 @@ read_move_atom(S) :-
 
 read_move(N) :-
     read_move_atom(S),
-    (   S == end_of_file
-    ->  N = end_of_file
-    ;   atom_number(S, N)
+    (   atom_number(S, N)
     ->  true
     ;   N = none
     ).

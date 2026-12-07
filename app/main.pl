@@ -14,7 +14,7 @@ main :-
         ->  true
         ;   format('Warning: could not load ~w~n', [N])
         )),
-    start(stats(0, 0, 0)).
+    catch(start(stats(0, 0, 0)), exit_game, (nl, writeln('Adiós.'))).
 
 % ----- Main menu -----
 
