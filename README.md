@@ -4,6 +4,11 @@ Framework extensible de juegos de mesa con IA basada en búsqueda adversarial
 (negamax + poda alfa-beta). Cuatro juegos incluidos: Nim, Tic-tac-toe,
 Conecta 4, Reversi.
 
+El núcleo es declarativo: cada juego se describe con hechos y reglas, el estado
+es un término inmutable que se pasa por argumento y la búsqueda es una relación
+recursiva. La interfaz de consola, los comandos de sesión y la persistencia de
+esos comandos son la parte imperativa, separada del motor.
+
 ## Requisitos
 
 - SWI-Prolog 8.0+
@@ -24,7 +29,7 @@ El menú principal permite:
 
 Durante el turno humano, el prompt de movimiento acepta:
 
-- Un número o letra → movimiento.
+- Un número (o una letra, en Reversi) → movimiento.
 - `/help` → lista de comandos disponibles.
 - `/hint` o `!` → sugerencia del mejor movimiento.
 - `/explain` o `?` → ranking de la última decisión de la IA.
@@ -55,13 +60,15 @@ Las tres capas funcionales son interfaz, motor y dominio. `dispatch.pl` no
 tiene lógica de negocio: es un router que delega cada llamada al módulo del
 juego. No cuenta como capa porque no aporta semántica, solo indirección.
 
-El motor y el dispatch no conocen ningún juego concreto. Solo el contrato y
-el registro. **Añadir un juego no modifica el motor, ni el dispatch, ni el
-menú.**
+El flujo declarativo está en el dominio y el motor: las reglas del juego son
+cláusulas, `legal_move/2` genera alternativas por backtracking y `findall/3`
+las materializa para que el motor las evalúe. El motor y el dispatch no
+conocen ningún juego concreto; solo el contrato y el registro. **Añadir un
+juego no modifica el motor, ni el dispatch, ni el menú.**
 
 ## Contrato de juego
 
-Cada juego es un módulo Prolog que implementa nueve predicados requeridos y,
+Cada juego es un módulo Prolog que implementa diez predicados requeridos y,
 opcionalmente, tres avanzados.
 
 Requeridos:
@@ -93,40 +100,43 @@ Nada más. El motor, el dispatch y el menú se adaptan automáticamente.
 
 | Concepto | Dónde |
 |---|---|
-| Hechos y reglas | `games/*.pl` |
-| Unificación y pattern matching | `core/dispatch.pl`, `apply_move/3` en cada juego |
-| Recursión | `minimax:value_ab/6`, `main:game_loop/7` |
+| Hechos y reglas | `games/*.pl`, `core/registry.pl` |
+| Unificación y pattern matching | `apply_move/3`, `terminal/2` y `turn/2` en cada juego; meta-llamadas en `core/dispatch.pl` |
+| Recursión | `minimax:value_ab/6`, `main:game_loop/7`, `reversi:walk_collect/8` |
 | `findall/3` para materializar backtracking | `minimax:move_scores/4`, `reversi:all_flips/4` |
 | Meta-programación (`Game:predicate(...)`) | `core/dispatch.pl` |
 | Módulos Prolog | `core/`, `search/`, `games/` |
 | If-then-else (`->`) | `main:play_turn/8`, `terminal/2` en cada juego |
-| Cut (`!`) solo para determinismo | `terminal/2` en cada juego |
-| Negación por fallo | `nim:terminal/2`, `tictactoe:terminal/2` |
-| Inmutabilidad: estado por argumento | Todo el proyecto |
-| `assert`/`retract` solo para estado de UI | `core/input.pl` (buffers de `? ! -`) |
+| Cut (`!`) para determinismo y control de bucles | `terminal/2`, `human_move/2`, funciones de presentación |
+| Negación por fallo (`\+`) sobre objetivos ground | `terminal/2` en Tic-tac-toe, Conecta 4 y Reversi |
+| Inmutabilidad: estado por argumento | Motor y juegos (la UI mantiene buffers aparte) |
+| `assert`/`retract` para estado de UI e infraestructura | `core/input.pl` (buffers de `? ! -`), `core/registry.pl` (ruta base) |
 
 El motor de búsqueda (`search/minimax.pl`) no usa `assert`/`retract`: el
-estado del juego se pasa íntegramente por argumento. La única mutación del
-proyecto está en `core/input.pl`, que mantiene buffers de UI para los
-comandos `?`, `!` y `-`. Esos buffers no forman parte de la lógica del juego.
+estado del juego se pasa íntegramente por argumento. Las mutaciones están
+fuera de la lógica de juego: `core/input.pl` mantiene buffers de UI para los
+comandos `?`, `!` y `-`, y `core/registry.pl` guarda la ruta base en un hecho
+dinámico al cargarse. Ninguna de esas mutaciones participa en la búsqueda ni
+en las reglas.
 
 ## Decisiones de diseño
 
 1. **Negamax en lugar de minimax clásico.** Una sola función en lugar de dos
    simétricas (`maximizar` / `minimizar`). El valor del hijo se niega, y los
-   parámetros alpha/beta se pasan negados. Misma semántica, mitad de código.
-   El motor completo son ~50 líneas.
+   parámetros alpha/beta se pasan negados. Misma semántica, menos código. El
+   motor completo son unas 60 líneas.
 
 2. **Registry declarativo en lugar de `use_module` hardcodeado.** Los juegos
    se cargan dinámicamente en runtime vía `load_files/2` con `imports([])`,
    lo que evita conflictos entre módulos que exportan los mismos nombres.
    Añadir un juego es una línea en el registry, no un cambio en dispatch.
 
-3. **`read_move_atom/1` separado de `read_integer/1`.** `read_integer/1` es
-   puro (menú, configuración). `read_move_atom/1` interpreta los comandos
-   `?` `!` `-` y se usa solo en prompts de movimiento. Los juegos no saben
-   que esos comandos existen: llaman a `input:read_move/1` (o
-   `input:read_move_atom/1`) y reciben un entero (o átomo).
+3. **`read_move_atom/1` separado de `read_integer/1`.** `read_integer/1`
+   solo lee un entero (menú y configuración) y no interpreta comandos.
+   `read_move_atom/1` interpreta los comandos `?` `!` `-` y se usa solo en
+   prompts de movimiento. Los juegos no saben que esos comandos existen:
+   llaman a `input:read_move/1` (o `input:read_move_atom/1`) y reciben un
+   entero (o átomo).
 
 4. **Undo vía `throw`/`catch`.** El comando `-` dispara
    `throw(undo_requested)` desde `input` hasta `game_loop`, pasando por
@@ -137,17 +147,18 @@ comandos `?`, `!` y `-`. Esos buffers no forman parte de la lógica del juego.
 5. **Predicados opcionales vía `current_predicate/1`.** `format_move/3`,
    `show_victory/1` y `search_depth/1` permiten a cada juego personalizar
    su comportamiento sin tocar el framework. `main.pl` detecta en runtime
-   si el juego los define y actúa en consecuencia. Ejemplo concreto de
-   Open/Closed.
+   si el juego los define y actúa en consecuencia.
 
-6. **Profundidad de búsqueda por juego.** Nim y Tic-tac-toe usan 8 (árbol
-   pequeño, IA fuerte en <100ms). Conecta 4 y Reversi usan 4 (branching
-   alto, ~1-3s por movimiento al inicio). La profundidad base se define en
-   `search_depth/1` y se ajusta por nivel de dificultad en el menú (±1 o ÷2).
+6. **Profundidad de búsqueda por juego.** Nim y Tic-tac-toe usan 8; Conecta 4
+   y Reversi usan 4. La profundidad base se define en `search_depth/1` y se
+   ajusta por nivel de dificultad en el menú (fácil reduce, difícil suma 1).
+   En la práctica, Nim tarda alrededor de un segundo en la posición inicial y
+   Tic-tac-toe unos décimos; Conecta 4 y Reversi tardan del orden de uno a
+   tres segundos por movimiento al inicio.
 
 7. **Move ordering en Conecta 4.** La lista `[4,3,5,2,6,1,7]` prueba primero
-   el centro. Mejora la poda alfa-beta (más cortes tempranos): reduce el
-   tiempo por movimiento de ~20s a ~3s al inicio de la partida.
+   el centro. Eso produce cortes alfa-beta más tempranos y reduce el tiempo
+   de búsqueda al inicio de la partida.
 
 ## Limitaciones conocidas
 
@@ -157,8 +168,8 @@ comandos `?`, `!` y `-`. Esos buffers no forman parte de la lógica del juego.
   (relevante en Reversi, donde distintos órdenes de jugadas pueden llegar
   al mismo estado).
 - Conecta 4 a profundidad 4 puede fallar bloqueos de amenazas lejanas
-  (efecto horizonte). A profundidad 6+ juega mejor pero tarda decenas de
-  segundos por movimiento.
+  (efecto horizonte). A profundidad 6+ juega mejor pero tarda bastante más
+  por movimiento.
 - Los tests verifican el contrato de cada juego, no la optimalidad de la IA.
   No hay tests de propiedades como "la IA nunca pierde desde una posición
   ganadora".
@@ -177,7 +188,8 @@ La suite (plunit) cubre:
   gravedad en Conecta 4, volteo en Reversi.
 - Una prueba de integración por juego (`minimax:best_move/4` devuelve un
   movimiento legal o el esperado en una posición conocida).
-- Roundtrip de los handlers de `input` (`?`, `!`, `-`).
+- Roundtrip de los buffers de `input` (hint, undo, explain) y del parser de
+  comandos (`/help`, `/hint`, `/explain`, `/undo`, `/resign`, `/exit`).
 
 ## Estructura
 
