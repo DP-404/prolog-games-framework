@@ -1,7 +1,7 @@
-% Nim: three piles ([3,4,5]) with misère-less normal play.
-% Take 1..N from one pile. The player who takes the last piece LOSES
-% (implemented as: the player to move when all piles are empty loses).
-% Heuristic: XOR of pile sizes (exact for Nim).
+% Nim: three piles ([3,4,5]), normal play.
+% Take 1..N from one pile. The player who takes the last piece WINS,
+% i.e. the player to move when all piles are empty loses.
+% Heuristic: XOR of pile sizes (normal-play losing positions have XOR = 0).
 :- module(nim, [
     initial_state/1, legal_move/2, apply_move/3, terminal/2,
     evaluate/2, show/1, human_move/2, first_player/1, turn/2,
@@ -39,6 +39,7 @@ apply_move(state(Piles, Turn), remove(I, N), state(Piles2, Next)) :-
 
 % ----- Terminal -----
 
+% All piles are empty: the player to move has no move and loses.
 terminal(state(Piles, Turn), wins(Winner)) :-
     sum_list(Piles, 0),
     !,
