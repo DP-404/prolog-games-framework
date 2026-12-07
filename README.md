@@ -36,18 +36,23 @@ muestra al volver tras cada partida.
 
 ## Arquitectura
 
-Tres capas con dependencia unidireccional:
+Tres capas funcionales con dependencia unidireccional, más una capa técnica
+de despacho entre la interfaz y el motor:
 
-    main.pl          (interfaz: menú, sesión, presentación de resultados)
+    main.pl            (1) interfaz: menú, sesión, presentación
        │
        ▼
-    core/dispatch.pl (despacho dinámico a módulos de juego)
-       │             vía core/registry.pl
-       ▼
-    search/minimax.pl (motor genérico: negamax + poda alfa-beta)
+    core/dispatch.pl   (router) despacho dinámico, vía core/registry.pl
        │
        ▼
-    games/*.pl       (implementación del contrato por juego)
+    search/minimax.pl  (2) motor: negamax + poda alfa-beta
+       │
+       ▼
+    games/*.pl         (3) dominio: implementación del contrato
+
+Las tres capas funcionales son interfaz, motor y dominio. `dispatch.pl` no
+tiene lógica de negocio: es un router que delega cada llamada al módulo del
+juego. No cuenta como capa porque no aporta semántica, solo indirección.
 
 El motor y el dispatch no conocen ningún juego concreto. Solo el contrato y
 el registro. **Añadir un juego no modifica el motor, ni el dispatch, ni el
