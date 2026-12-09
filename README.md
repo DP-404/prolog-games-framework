@@ -28,6 +28,10 @@ El menú principal permite:
 - Elegir quién empieza (Jugador 1 o Jugador 2).
 - Ajustar la dificultad (de la IA en los juegos con motor, del puzzle en Sudoku).
 
+Al arrancar, el programa recuerda que los comandos de barra (`/help`, `/hint`,
+etc.) solo funcionan dentro de una partida; en el menú de selección no se
+interpretan.
+
 Los juegos que declaran `mode(single)` omiten la configuración de Jugador 2 y
 el turno inicial. Sudoku es el único juego de un jugador: la dificultad
 seleccionada determina cuántas celdas vienen rellenas (fácil 45, medio 36,

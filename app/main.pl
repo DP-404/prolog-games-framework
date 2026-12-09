@@ -14,7 +14,13 @@ main :-
         ->  true
         ;   format('Warning: could not load ~w~n', [N])
         )),
+    show_command_notice,
     catch(start(stats(0, 0, 0)), exit_game, (nl, writeln('Adiós.'))).
+
+show_command_notice :-
+    nl,
+    writeln('Consejo: dentro de una partida escribe /help para ver los comandos.'),
+    writeln('En el menú de selección los comandos no funcionan.').
 
 % ----- Main menu -----
 
