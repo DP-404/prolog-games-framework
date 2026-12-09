@@ -16,6 +16,37 @@
    ignore(registry:load_game(reversi)),
    ignore(registry:load_game(sudoku)).
 
+% ----- Shared test helpers -----
+
+empty_board(N, Board) :-
+    length(Board, N),
+    maplist(=(e), Board).
+
+zero_board(N, Board) :-
+    length(Board, N),
+    maplist(=(0), Board).
+
+place_pieces([], _, Board, Board).
+place_pieces([I|Is], Piece, Board0, Board) :-
+    nth1(I, Board0, _, Rest),
+    nth1(I, Board1, Piece, Rest),
+    place_pieces(Is, Piece, Board1, Board).
+
+two_color_board(Nx, No, Board) :-
+    length(Xs, Nx),
+    maplist(=(x), Xs),
+    length(Os, No),
+    maplist(=(o), Os),
+    append(Xs, Os, Board).
+
+fill_column(Board0, Col, N, Board) :-
+    (   N =:= 0
+    ->  Board = Board0
+    ;   connect4:apply_move(state(Board0, x), drop(Col), state(Board1, _)),
+        N1 is N - 1,
+        fill_column(Board1, Col, N1, Board)
+    ).
+
 % ----- Nim -----
 :- begin_tests(nim).
 
@@ -51,6 +82,24 @@ test(nim_swap_turn) :-
 test(nim_no_search_depth, [fail]) :-
     current_predicate(nim:search_depth/1).
 
+test(nim_first_player, [true(P == player1)]) :-
+    nim:first_player(P).
+
+test(nim_legal_rejects_empty_pile, [fail]) :-
+    nim:legal_move(state([0,4,5], player1), remove(1,1)).
+
+test(nim_legal_rejects_too_many, [fail]) :-
+    nim:legal_move(state([3,4,5], player1), remove(1,4)).
+
+test(nim_terminal_winner_depends_on_turn, [true(R == wins(player1))]) :-
+    nim:terminal(state([0,0,0], player2), R).
+
+test(nim_evaluate_losing_position, [true(V == -998)]) :-
+    nim:evaluate(state([1,1,0], player1), V).
+
+test(nim_show_no_crash) :-
+    with_output_to(atom(_), nim:show(state([3,4,5], player1))).
+
 :- end_tests(nim).
 
 % ----- Tic-tac-toe -----
@@ -81,6 +130,34 @@ test(ttt_terminal_ongoing, [true(R == ongoing)]) :-
 test(ttt_best_move_immediate_win) :-
     minimax:best_move(tictactoe, state([x,x,e, o,o,e, e,e,e], x), 4, M),
     assertion(M == position(3)).
+
+test(ttt_first_player, [true(P == x)]) :-
+    tictactoe:first_player(P).
+
+test(ttt_turn, [true(T == o)]) :-
+    tictactoe:turn(state([e,e,e, e,e,e, e,e,e], o), T).
+
+test(ttt_swap_turn) :-
+    tictactoe:swap_turn(state([e,e,e, e,e,e, e,e,e], x), S2),
+    assertion(S2 == state([e,e,e, e,e,e, e,e,e], o)).
+
+test(ttt_legal_rejects_occupied, [fail]) :-
+    tictactoe:legal_move(state([x,e,e, e,e,e, e,e,e], o), position(1)).
+
+test(ttt_apply_marks_and_switches) :-
+    tictactoe:apply_move(state([e,e,e, e,e,e, e,e,e], x), position(5),
+                         state(Board, Turn)),
+    nth1(5, Board, Cell),
+    assertion(Cell == x),
+    assertion(Turn == o).
+
+test(ttt_evaluate_initial, [true(V == 0)]) :-
+    tictactoe:initial_state(S),
+    tictactoe:evaluate(S, V).
+
+test(ttt_show_no_crash) :-
+    tictactoe:initial_state(S),
+    with_output_to(atom(_), tictactoe:show(S)).
 
 :- end_tests(tictactoe).
 
@@ -139,9 +216,67 @@ test(c4_best_move_legal) :-
     assertion(Col >= 1),
     assertion(Col =< 7).
 
+test(c4_first_player, [true(P == x)]) :-
+    connect4:first_player(P).
+
+test(c4_turn, [true(T == o)]) :-
+    connect4:initial_state(state(B, _)),
+    connect4:turn(state(B, o), T).
+
+test(c4_swap_turn) :-
+    connect4:initial_state(state(B, x)),
+    connect4:swap_turn(state(B, x), S2),
+    assertion(S2 == state(B, o)).
+
+test(c4_apply_switches_turn) :-
+    connect4:initial_state(state(B, x)),
+    connect4:apply_move(state(B, x), drop(1), state(_, Turn)),
+    assertion(Turn == o).
+
+test(c4_full_column_is_not_legal, [fail]) :-
+    connect4:initial_state(state(B0, x)),
+    fill_column(B0, 4, 6, B),
+    connect4:legal_move(state(B, x), drop(4)).
+
+test(c4_full_column_leaves_others_legal) :-
+    connect4:initial_state(state(B0, x)),
+    fill_column(B0, 4, 6, B),
+    once(connect4:legal_move(state(B, x), drop(3))).
+
+test(c4_diagonal_down_win, [true(R == wins(x))]) :-
+    empty_board(42, B0),
+    place_pieces([1,9,17,25], x, B0, B),
+    connect4:terminal(state(B, o), R).
+
+test(c4_diagonal_up_win, [true(R == wins(x))]) :-
+    empty_board(42, B0),
+    place_pieces([22,16,10,4], x, B0, B),
+    connect4:terminal(state(B, o), R).
+
+test(c4_evaluate_initial, [true(V == 0)]) :-
+    connect4:initial_state(S),
+    connect4:evaluate(S, V).
+
+test(c4_show_no_crash) :-
+    connect4:initial_state(S),
+    with_output_to(atom(_), connect4:show(S)).
+
 :- end_tests(connect4).
 
 % ----- Reversi -----
+
+% A position where O has no real move but X does, so O may pass.
+reversi_pass_board([
+    x,o,o,o,o,o,x,x,
+    o,o,o,o,o,o,x,x,
+    o,o,x,o,x,o,o,x,
+    o,o,o,x,x,o,x,x,
+    o,o,o,x,x,x,o,x,
+    o,o,o,x,x,o,o,x,
+    e,o,x,x,x,x,x,x,
+    o,x,x,x,x,x,x,x
+]).
+
 :- begin_tests(reversi).
 
 test(rev_initial_pieces, [true(Nx == 2), true(No == 2)]) :-
@@ -196,6 +331,60 @@ test(rev_show_victory_no_crash, [condition(current_predicate(reversi:show_victor
     reversi:initial_state(state(B, x)),
     with_output_to(atom(_), reversi:show_victory(state(B, x))).
 
+test(rev_first_player, [true(P == x)]) :-
+    reversi:first_player(P).
+
+test(rev_turn, [true(T == o)]) :-
+    reversi:initial_state(state(B, _)),
+    reversi:turn(state(B, o), T).
+
+test(rev_swap_turn) :-
+    reversi:initial_state(state(B, x)),
+    reversi:swap_turn(state(B, x), S2),
+    assertion(S2 == state(B, o)).
+
+test(rev_illegal_move, [fail]) :-
+    reversi:initial_state(S),
+    reversi:legal_move(S, place(1)).
+
+test(rev_pass_legal_without_moves) :-
+    reversi_pass_board(B),
+    once(reversi:legal_move(state(B, o), Move)),
+    assertion(Move == pass).
+
+test(rev_pass_apply_keeps_board) :-
+    reversi_pass_board(B),
+    reversi:apply_move(state(B, o), pass, state(B2, Turn)),
+    assertion(B2 == B),
+    assertion(Turn == x).
+
+test(rev_pass_not_legal_with_moves, [fail]) :-
+    reversi:initial_state(state(B, x)),
+    reversi:legal_move(state(B, x), pass).
+
+test(rev_terminal_ongoing, [true(R == ongoing)]) :-
+    reversi:initial_state(S),
+    reversi:terminal(S, R).
+
+test(rev_terminal_draw, [true(R == draw)]) :-
+    two_color_board(32, 32, B),
+    reversi:terminal(state(B, x), R).
+
+test(rev_terminal_wins_o, [true(R == wins(o))]) :-
+    two_color_board(31, 33, B),
+    reversi:terminal(state(B, x), R).
+
+test(rev_evaluate_initial, [true(V == 0)]) :-
+    reversi:initial_state(S),
+    reversi:evaluate(S, V).
+
+test(rev_format_pass, [true(F == pass)]) :-
+    reversi:format_move(state([], x), pass, F).
+
+test(rev_show_no_crash) :-
+    reversi:initial_state(S),
+    with_output_to(atom(_), reversi:show(S)).
+
 :- end_tests(reversi).
 
 % ----- Sudoku -----
@@ -237,8 +426,69 @@ test(sud_parse_rejects_zero, [fail]) :-
 test(sud_parse_rejects_short, [fail]) :-
     sudoku_puzzle:parse_move('16', _).
 
+test(sud_parse_semicolons, [true(M == place(1,6,9))]) :-
+    once(sudoku_puzzle:parse_move('1;6;9', M)).
+
+test(sud_parse_dashes, [true(M == place(1,6,9))]) :-
+    once(sudoku_puzzle:parse_move('1-6-9', M)).
+
+test(sud_parse_colons, [true(M == place(1,6,9))]) :-
+    once(sudoku_puzzle:parse_move('1:6:9', M)).
+
+test(sud_parse_mixed_separators, [true(M == place(1,6,9))]) :-
+    once(sudoku_puzzle:parse_move('1, 6 - 9', M)).
+
+test(sud_parse_surrounding_spaces, [true(M == place(1,6,9))]) :-
+    once(sudoku_puzzle:parse_move(' 16 9 ', M)).
+
+test(sud_parse_rejects_two_digit_value, [fail]) :-
+    sudoku_puzzle:parse_move('1 6 10', _).
+
+test(sud_parse_rejects_zero_row, [fail]) :-
+    sudoku_puzzle:parse_move('1 0 1', _).
+
 test(sud_valid_solution, [true(sudoku_puzzle:valid_solution(Board))]) :-
     sudoku_solution(Board).
+
+test(sud_valid_rejects_duplicate, [fail]) :-
+    sudoku_solution(Board),
+    Board = [_, Second | Rest],
+    Wrong = [Second, Second | Rest],
+    sudoku_puzzle:valid_solution(Wrong).
+
+test(sud_valid_rejects_empty_cell, [fail]) :-
+    sudoku_solution(Board),
+    Board = [_ | Rest],
+    Puzzle = [0 | Rest],
+    sudoku_puzzle:valid_solution(Puzzle).
+
+% Rows and columns are permutations, but the 3x3 boxes repeat digits.
+test(sud_valid_rejects_box_duplicate, [fail]) :-
+    findall(V,
+            ( between(0, 8, R),
+              between(0, 8, C),
+              V is ((R + C) mod 9) + 1
+            ),
+            Board),
+    sudoku_puzzle:valid_solution(Board).
+
+test(sud_unique_rejects_inconsistent, [fail]) :-
+    sudoku_solution(Board),
+    Board = [_, Second | Rest],
+    Wrong = [Second, Second | Rest],
+    sudoku_puzzle:unique_solution(Wrong).
+
+test(sud_index_corners, [true(I1 == 1), true(I2 == 81)]) :-
+    sudoku_puzzle:index(1, 1, I1),
+    sudoku_puzzle:index(9, 9, I2).
+
+test(sud_empty_count_empty_board, [true(N == 81)]) :-
+    zero_board(81, Board),
+    sudoku_puzzle:empty_count(Board, N).
+
+test(sud_empty_count_solved_board, [true(N == 0)]) :-
+    sudoku_solution(Board),
+    sudoku_puzzle:empty_count(Board, N).
 
 test(sud_solve_complete, [true(Solution == Board)]) :-
     sudoku_solution(Board),
@@ -249,6 +499,12 @@ test(sud_solve_one_hole, [true(Solution == Board)]) :-
     Board = [_|Rest],
     Puzzle = [0|Rest],
     once(sudoku_puzzle:solve(Puzzle, Solution)).
+
+test(sud_one_hole_is_unique) :-
+    sudoku_solution(Board),
+    Board = [_|Rest],
+    Puzzle = [0|Rest],
+    assertion(sudoku_puzzle:unique_solution(Puzzle)).
 
 test(sud_generate_easy, [true(N == 45)]) :-
     once(sudoku_puzzle:generate(easy, Puzzle)),
@@ -270,6 +526,9 @@ test(sud_generate_hard, [true(N == 28)]) :-
     assertion(sudoku_puzzle:unique_solution(Puzzle)),
     once(sudoku_puzzle:solve(Puzzle, Solution)),
     assertion(sudoku_puzzle:valid_solution(Solution)).
+
+test(sud_generate_unknown_difficulty, [fail]) :-
+    sudoku_puzzle:generate(impossible, _).
 
 test(sud_mode_single, [true(Mode == single)]) :-
     sudoku:mode(Mode).
@@ -312,6 +571,17 @@ test(sud_given_is_immutable, [fail]) :-
     sudoku_solution(Board),
     sudoku:legal_move(state(Board, Board), place(2,1,9)).
 
+test(sud_apply_given_immutable, [fail]) :-
+    sudoku_solution(Board),
+    sudoku:apply_move(state(Board, Board), place(2,1,9), _).
+
+test(sud_same_value_is_not_legal, [fail]) :-
+    sudoku_solution(Board),
+    Board = [_|Rest],
+    Puzzle = [0|Rest],
+    Current = [3|Rest],
+    sudoku:legal_move(state(Puzzle, Current), place(1,1,3)).
+
 test(sud_terminal_solved, [true(Result == wins(player1))]) :-
     sudoku_solution(Board),
     sudoku:terminal(state(Board, Board), Result).
@@ -351,6 +621,28 @@ test(sud_show_victory_no_crash) :-
 
 :- end_tests(sudoku).
 
+% ----- Registry -----
+:- begin_tests(registry).
+
+test(registry_lists_all_games, [true(N == 5)]) :-
+    registry:games(Names),
+    length(Names, N).
+
+test(registry_contains_expected_games) :-
+    registry:games(Names),
+    forall(member(G, [nim, tictactoe, connect4, reversi, sudoku]),
+           assertion(memberchk(G, Names))).
+
+test(registry_unknown_game_fails, [fail]) :-
+    registry:load_game(no_such_game).
+
+test(registry_load_is_idempotent) :-
+    registry:load_game(sudoku),
+    registry:load_game(sudoku),
+    assertion(current_module(sudoku)).
+
+:- end_tests(registry).
+
 % ----- Single-player opt-in -----
 :- begin_tests(game_mode).
 
@@ -358,10 +650,34 @@ test(sud_show_victory_no_crash) :-
 test(nim_is_two_player, [true(Mode == two_player)]) :-
     registry:game_mode(nim, Mode).
 
+test(tictactoe_is_two_player, [true(Mode == two_player)]) :-
+    registry:game_mode(tictactoe, Mode).
+
+test(connect4_is_two_player, [true(Mode == two_player)]) :-
+    registry:game_mode(connect4, Mode).
+
+test(reversi_is_two_player, [true(Mode == two_player)]) :-
+    registry:game_mode(reversi, Mode).
+
 test(sudoku_is_single, [true(Mode == single)]) :-
     registry:game_mode(sudoku, Mode).
 
 :- end_tests(game_mode).
+
+% ----- Search engine -----
+:- begin_tests(minimax).
+
+test(minimax_terminal_loss_for_mover, [true(V == -1000)]) :-
+    once(minimax:value(nim, state([0,0,0], player1), 4, V)).
+
+test(minimax_terminal_win_for_mover, [true(V == 1000)]) :-
+    two_color_board(33, 31, B),
+    once(minimax:value(reversi, state(B, x), 4, V)).
+
+test(minimax_draw_value, [true(V == 0)]) :-
+    once(minimax:value(tictactoe, state([x,o,x, x,o,o, o,x,x], x), 4, V)).
+
+:- end_tests(minimax).
 
 % ----- Input handlers -----
 :- begin_tests(input_handlers).
@@ -414,5 +730,37 @@ test(cmd_number_fails)  :- assertion(\+ input:parse_command('42', _)).
 test(cmd_letter_fails)  :- assertion(\+ input:parse_command('a', _)).
 test(cmd_exit_throws, [throws(exit_game)])          :- input:run_command(exit).
 test(cmd_resign_throws, [throws(resign_requested)]) :- input:run_command(resign).
+
+test(cmd_help_runs) :-
+    with_output_to(atom(Out), input:run_command(help)),
+    assertion(sub_atom(Out, _, _, _, 'Comandos disponibles')).
+
+test(cmd_help_lists_extra_commands) :-
+    setup_call_cleanup(
+        input:set_extra_commands(['/solve'-'resuelve el tablero']),
+        with_output_to(atom(Out), input:run_command(help)),
+        input:clear_extra_commands),
+    assertion(sub_atom(Out, _, _, _, '/solve')).
+
+test(cmd_hint_without_provider_runs) :-
+    input:clear_hint_provider,
+    with_output_to(atom(Out), input:run_command(hint)),
+    assertion(sub_atom(Out, _, _, _, 'sin sugerencia')).
+
+test(cmd_explain_without_buffer_runs) :-
+    input:clear_explain,
+    with_output_to(atom(Out), input:run_command(explain)),
+    assertion(sub_atom(Out, _, _, _, 'sin explicación')).
+
+test(cmd_undo_without_handler_runs) :-
+    input:clear_undo_handler,
+    with_output_to(atom(Out), input:run_command(undo)),
+    assertion(sub_atom(Out, _, _, _, 'no disponible')).
+
+test(cmd_undo_handler_throws, [throws(undo_requested)]) :-
+    setup_call_cleanup(
+        input:register_undo_handler(true),
+        input:run_command(undo),
+        input:clear_undo_handler).
 
 :- end_tests(commands).

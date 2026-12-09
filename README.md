@@ -239,15 +239,20 @@ La suite (plunit) cubre:
 - Contrato completo de cada juego (`initial_state`, `legal_move`,
   `apply_move`, `terminal`, `evaluate`).
 - Casos específicos: victoria horizontal / vertical / diagonal, empate,
-  gravedad en Conecta 4, volteo en Reversi.
-- Sudoku: solver CLP(FD), tablero resuelto, generación con el número de pistas
-  y solución única de cada dificultad, parser DCG, hint (incluida la
-  corrección de un valor erróneo), terminal y visualización.
+  gravedad en Conecta 4, volteo y pass en Reversi, y rechazo de movimientos
+  ilegales.
+- Registro y modo de juego: lista de juegos, carga idempotente y detección de
+  `mode(single)` solo cuando lo declara el módulo del juego.
+- Sudoku: solver CLP(FD), tablero resuelto, rechazo de tableros inválidos,
+  generación con el número de pistas y solución única de cada dificultad,
+  parser DCG, hint (incluida la corrección de un valor erróneo), terminal y
+  visualización.
 - Una prueba de integración por juego con motor (`minimax:best_move/4`
-  devuelve un movimiento legal o el esperado en una posición conocida).
+  devuelve un movimiento legal o el esperado en una posición conocida), más
+  los valores terminales de victoria, derrota y empate.
 - Roundtrip de los buffers de `input` (hint, undo, explain, comandos extra) y
-  del parser de comandos (`/help`, `/hint`, `/explain`, `/undo`, `/resign`,
-  `/exit`).
+  del parser y la ejecución de comandos (`/help` con comandos extra, `/hint`,
+  `/explain`, `/undo`, `/resign`, `/exit`).
 
 ## Estructura
 
