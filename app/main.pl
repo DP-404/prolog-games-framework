@@ -9,11 +9,7 @@
 % ----- Startup -----
 
 main :-
-    forall(registry:game(N, _),
-        (   registry:load_game(N)
-        ->  true
-        ;   format('Warning: could not load ~w~n', [N])
-        )),
+    registry:load_all,
     show_command_notice,
     catch(start(stats(0, 0, 0)), exit_game, (nl, writeln('Adiós.'))).
 

@@ -662,6 +662,17 @@ test(registry_metadata_example, [true(Name == 'Sudoku')]) :-
     assertion(atom(Description)),
     assertion(Description \== '').
 
+test(registry_all_games_validate) :-
+    registry:games(Games),
+    forall(member(G, Games), registry:validate_game(G)).
+
+test(registry_validate_rejects_incomplete, [fail]) :-
+    registry:validate_game(input).
+
+test(registry_load_all_is_idempotent) :-
+    registry:load_all,
+    registry:load_all.
+
 :- end_tests(registry).
 
 % ----- Single-player opt-in -----
