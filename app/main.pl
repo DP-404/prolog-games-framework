@@ -57,7 +57,14 @@ show_stats(stats(W1, W2, D)) :-
 
 % ----- Session: one full game -----
 
+% Games may declare mode(single) to opt out of the two-player setup.
 play(Game, StatsIn, StatsOut) :-
+    (   game_mode(Game, single)
+    ->  play_single(Game, StatsIn, StatsOut)
+    ;   play_two_player(Game, StatsIn, StatsOut)
+    ).
+
+play_two_player(Game, StatsIn, StatsOut) :-
     configure_session(Game, P2Type, Depth, State1),
     catch(
         catch(
@@ -70,6 +77,26 @@ play(Game, StatsIn, StatsOut) :-
     ),
     handle_play_result(Result, Game, FinalState, StatsIn, StatsOut),
     pause.
+
+play_single(Game, StatsIn, StatsOut) :-
+    configure_single_session(Game, State1),
+    catch(
+        catch(
+            game_loop(Game, State1, 0, human, [], Result, FinalState),
+            exit_game,
+            Result = abandoned
+        ),
+        resign(_),
+        Result = abandoned
+    ),
+    handle_play_result(Result, Game, FinalState, StatsIn, StatsOut),
+    pause.
+
+game_mode(Game, Mode) :-
+    (   current_predicate(Game:mode/1)
+    ->  call(Game:mode(Mode))
+    ;   Mode = two_player
+    ).
 
 handle_play_result(abandoned, _, _, Stats, Stats) :- !,
     writeln('Partida abandonada.').
@@ -92,6 +119,7 @@ configure_session(Game, P2Type, Depth, State1) :-
     input:clear_explain,
     input:clear_hint_provider,
     input:clear_undo_handler,
+    input:clear_extra_commands,
     ask_player2_type(P2Type),
     ask_who_starts(Starter),
     (   (P2Type == ai ; P2Type == ai_ai)
@@ -103,6 +131,17 @@ configure_session(Game, P2Type, Depth, State1) :-
     (   Starter == player2
     ->  dispatch:swap_turn(Game, State0, State1)
     ;   State1 = State0
+    ).
+
+configure_single_session(Game, State1) :-
+    input:clear_explain,
+    input:clear_hint_provider,
+    input:clear_undo_handler,
+    input:clear_extra_commands,
+    (   current_predicate(Game:initial_state/2)
+    ->  ask_difficulty('Dificultad', Difficulty),
+        dispatch:initial_state(Game, Difficulty, State1)
+    ;   dispatch:initial_state(Game, State1)
     ).
 
 pause :-
@@ -174,7 +213,10 @@ human_turn(Game, State, Who, P2Type, History, NewState, NewHistory) :-
     ).
 
 hint_for(Game, State, Formatted) :-
-    minimax:best_move(Game, State, 3, Move),
+    (   current_predicate(Game:hint/2)
+    ->  call(Game:hint(State, Move))
+    ;   minimax:best_move(Game, State, 3, Move)
+    ),
     format_move_or_raw(Game, State, Move, Formatted).
 
 % ----- Undo -----
@@ -293,8 +335,11 @@ ask_who_starts(Starter) :-
     ).
 
 ask_difficulty(Difficulty) :-
+    ask_difficulty('Dificultad de la IA', Difficulty).
+
+ask_difficulty(Label, Difficulty) :-
     nl,
-    writeln('Dificultad de la IA:'),
+    format('~w:~n', [Label]),
     writeln('1. Fácil'),
     writeln('2. Medio'),
     writeln('3. Difícil'),
@@ -303,7 +348,7 @@ ask_difficulty(Difficulty) :-
     (   Option == 1 -> Difficulty = easy
     ;   Option == 2 -> Difficulty = medium
     ;   Option == 3 -> Difficulty = hard
-    ;   writeln('Opción inválida.'), ask_difficulty(Difficulty)
+    ;   writeln('Opción inválida.'), ask_difficulty(Label, Difficulty)
     ).
 
 depth_for(Game, Difficulty, Depth) :-

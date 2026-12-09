@@ -2,15 +2,21 @@
 % Commands (? ! - and /help /hint /explain /undo /resign /exit) are
 % interpreted by read_move_atom/1 and read_move/1. read_integer/1 and
 % read_option/1 are command-free (used by menus and config prompts).
+%
+% Games may temporarily register extra slash commands with
+% set_extra_commands/1; read_move_atom/1 then returns them as atoms so the
+% game's own move parser can handle them.
 :- module(input, [read_integer/1, read_option/1, read_move/1, read_move_atom/1,
                   store_explain/1, clear_explain/0,
                   register_hint_provider/1, clear_hint_provider/0,
                   register_undo_handler/1, clear_undo_handler/0,
+                  set_extra_commands/1, clear_extra_commands/0,
                   parse_command/2, run_command/1]).
 
 :- dynamic last_explain/1.
 :- dynamic hint_provider/1.
 :- dynamic undo_handler/1.
+:- dynamic extra_command/2.
 
 % ----- Explain buffer -----
 
@@ -38,6 +44,17 @@ register_undo_handler(G) :-
 
 clear_undo_handler :-
     retractall(undo_handler(_)).
+
+% ----- Extra slash commands -----
+
+% Each element is Command-Description, for example '/solve'-'resuelve...'.
+set_extra_commands(Commands) :-
+    retractall(extra_command(_, _)),
+    forall(member(Command-Description, Commands),
+           assertz(extra_command(Command, Description))).
+
+clear_extra_commands :-
+    retractall(extra_command(_, _)).
 
 % ----- Primitive reads (no command interpretation) -----
 
@@ -90,8 +107,10 @@ show_help :-
     writeln('    /hint       sugiere el mejor movimiento (alias: !)'),
     writeln('    /explain    ranking de la última decisión de la IA (alias: ?)'),
     writeln('    /undo       deshace el último movimiento (alias: -)'),
-    writeln('    /resign     te rindes; la partida cuenta como derrota'),
+    writeln('    /resign     te rindes (en juegos de un jugador, abandonas)'),
     writeln('    /exit       abandona la partida actual (no cuenta en stats)'),
+    forall(extra_command(Command, Description),
+           format('    ~w  ~w~n', [Command, Description])),
     write('  > ').
 
 % ----- Move reads (interpret commands, then return the raw atom) -----
@@ -105,6 +124,8 @@ read_move_atom(S) :-
         (   parse_command(Lower, Cmd)
         ->  run_command(Cmd),
             read_move_atom(S)
+        ;   extra_command(Lower, _)
+        ->  S = Lower
         ;   atom_concat('/', _, Lower)
         ->  writeln('  Comando desconocido. /help para ver comandos.'),
             read_move_atom(S)
