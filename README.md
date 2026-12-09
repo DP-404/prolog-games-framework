@@ -106,8 +106,9 @@ Requeridos:
     human_move/2        first_player/1    turn/2
     swap_turn/2
 
-El nombre y la descripción pertenecen al módulo del juego; el registry solo
-guarda el nombre del módulo y la ruta del archivo.
+El nombre y la descripción pertenecen al módulo del juego. El registry
+descubre los archivos de `games/`, carga cada módulo y conserva solo los que
+cumplen el contrato; los inválidos se avisan y se ignoran.
 
 Opcionales (detectados vía current_predicate/1 en main.pl):
 
@@ -126,17 +127,19 @@ y `hint/2` evita que `/hint` use minimax en Sudoku.
 ## Añadir un juego
 
 1. Crear `app/games/mi_juego.pl` implementando el contrato y exportando
-   `name/1` y `description/1`.
+   `name/1` y `description/1`. El nombre del archivo debe coincidir con el
+   módulo: `mi_juego.pl` declara `:- module(mi_juego, ...)`.
 2. Si la lógica de dominio es reutilizable o voluminosa, separarla en
    `app/puzzles/mi_juego.pl` y llamarla desde el adaptador, como hace Sudoku.
-3. Añadir una línea a `app/core/registry.pl`:
 
-       game(mi_juego, 'games/mi_juego.pl').
+No hay que editar `registry.pl`: al arrancar se escanean los `.pl` de `games/`,
+se cargan y se validan. Un archivo con error de carga o contrato incompleto
+produce un warning y no aparece en el menú.
 
 Para un juego de un jugador, añadir además `mode(single)`; si necesita recibir
 la dificultad, `initial_state/2`; y si el hint no debe usar minimax, `hint/2`.
-Nada más. El motor, el dispatch y el menú se adaptan automáticamente, incluido
-el texto `Jugar <nombre>` y la opción de ver la descripción.
+El motor, el dispatch y el menú se adaptan automáticamente, incluido el texto
+`Jugar <nombre>` y la opción de ver la descripción.
 
 ## Conceptos declarativos demostrados
 
@@ -154,13 +157,14 @@ el texto `Jugar <nombre>` y la opción de ver la descripción.
 | Cut (`!`) para determinismo y control de bucles | `terminal/2`, `human_move/2`, funciones de presentación |
 | Negación por fallo (`\+`) sobre objetivos ground | `terminal/2` en Tic-tac-toe, Conecta 4 y Reversi |
 | Inmutabilidad: estado por argumento | Motor y juegos (la UI mantiene buffers aparte) |
-| `assert`/`retract` para estado de UI e infraestructura | `core/input.pl` (buffers de `? ! -` y comandos extra), `core/registry.pl` (ruta base) |
+| `assert`/`retract` para estado de UI e infraestructura | `core/input.pl` (buffers de `? ! -` y comandos extra), `core/registry.pl` (ruta base y módulos descubiertos) |
 
 El motor de búsqueda (`search/minimax.pl`) no usa `assert`/`retract`: el
 estado del juego se pasa íntegramente por argumento. Las mutaciones están
 fuera de la lógica de juego: `core/input.pl` mantiene buffers de UI para los
 comandos `?`, `!` y `-`, y para los comandos extra de cada juego;
-`core/registry.pl` guarda la ruta base en un hecho dinámico al cargarse.
+`core/registry.pl` guarda la ruta base y los módulos descubiertos en hechos
+dinámicos.
 Ninguna de esas mutaciones participa en la búsqueda ni en las reglas.
 
 ## Decisiones de diseño
@@ -170,11 +174,12 @@ Ninguna de esas mutaciones participa en la búsqueda ni en las reglas.
    parámetros alpha/beta se pasan negados. Misma semántica, menos código. El
    motor completo son unas 60 líneas.
 
-2. **Registry declarativo en lugar de `use_module` hardcodeado.** Los juegos
-   se cargan dinámicamente en runtime vía `load_files/2` con `imports([])`,
-   lo que evita conflictos entre módulos que exportan los mismos nombres.
-   Añadir un juego es una línea en el registry más sus metadatos en el propio
-   módulo, no un cambio en dispatch ni en el menú.
+2. **Descubrimiento automático en lugar de `use_module` hardcodeado.** El
+   registry escanea `games/*.pl` y carga cada módulo vía `load_files/2` con
+   `imports([])`, lo que evita conflictos entre módulos que exportan los
+   mismos nombres. Después valida `name/1`, `description/1` y el contrato; si
+   falta algo, avisa y omite el módulo. Añadir un juego es dejar su archivo en
+   `games/`, sin tocar dispatch ni el menú.
 
 3. **`read_move_atom/1` separado de `read_integer/1`.** `read_integer/1`
    solo lee un entero (menú y configuración) y no interpreta comandos.
@@ -252,8 +257,9 @@ La suite (plunit) cubre:
 - Casos específicos: victoria horizontal / vertical / diagonal, empate,
   gravedad en Conecta 4, volteo y pass en Reversi, y rechazo de movimientos
   ilegales.
-- Registro, metadatos y modo de juego: lista de juegos, nombre y descripción
-  declarados por cada módulo, carga idempotente y detección de `mode(single)`
+- Registro, metadatos y modo de juego: descubrimiento de `games/*.pl`, lista
+  de módulos válidos, nombre y descripción declarados por cada juego,
+  validación del contrato, carga idempotente y detección de `mode(single)`
   solo cuando lo declara el módulo del juego.
 - Sudoku: solver CLP(FD), tablero resuelto, rechazo de tableros inválidos,
   generación con el número de pistas y solución única de cada dificultad,
@@ -273,7 +279,7 @@ La suite (plunit) cubre:
     ├── core/
     │   ├── dispatch.pl      despacho dinámico a módulos
     │   ├── input.pl         lectura, comandos de UI y comandos extra
-    │   └── registry.pl      registro declarativo de módulos de juego
+    │   └── registry.pl      descubrimiento y validación de juegos
     ├── search/
     │   └── minimax.pl       negamax + poda alfa-beta
     ├── games/
