@@ -84,6 +84,12 @@ juego. No cuenta como capa porque no aporta semántica, solo indirección.
 el modelo CLP(FD) y el DCG de lectura. `games/sudoku.pl` es un adaptador
 delgado que traduce ese dominio al contrato del framework.
 
+La presentación usa `core/ui.pl`, una capa semántica sobre `library(ansi_term)`:
+títulos, turnos, avisos, errores, pistas y resultados se imprimen desde
+predicados con nombre (`title/1`, `turn/1`, `warning/1`, etc.). Si la salida no
+es una terminal, o si el flag `color_term` está en `false`, el texto se emite
+sin secuencias ANSI.
+
 El flujo declarativo está en el dominio y el motor: las reglas del juego son
 cláusulas, `legal_move/2` genera alternativas por backtracking y `findall/3`
 las materializa para que el motor las evalúe. El motor y el dispatch no
@@ -228,6 +234,12 @@ Ninguna de esas mutaciones participa en la búsqueda ni en las reglas.
    conserva el cambio solo si el puzzle sigue teniendo solución única. El
    parser de movimientos es un DCG que ignora espacios y separadores.
 
+10. **Estilos con nombre en lugar de códigos ANSI dispersos.** `core/ui.pl`
+    concentra el color y los atributos de cada tipo de mensaje. La interfaz
+    pide `ui:error/1`, `ui:hint/1` o `ui:victory/1` en lugar de recordar
+    secuencias; cambiar la paleta o desactivar el color es un cambio local.
+    `ansi_format/3` ya respeta las terminales sin color y el flag `color_term`.
+
 ## Limitaciones conocidas
 
 - Sin profundización iterativa con presupuesto de tiempo. La profundidad es
@@ -271,6 +283,8 @@ La suite (plunit) cubre:
 - Roundtrip de los buffers de `input` (hint, undo, explain, comandos extra) y
   del parser y la ejecución de comandos (`/help` con comandos extra, `/hint`,
   `/explain`, `/undo`, `/resign`, `/exit`).
+- Estilos de consola: los predicados de `core/ui.pl` conservan el texto y no
+  emiten secuencias ANSI cuando la salida se captura en un átomo.
 
 ## Estructura
 
@@ -279,7 +293,8 @@ La suite (plunit) cubre:
     ├── core/
     │   ├── dispatch.pl      despacho dinámico a módulos
     │   ├── input.pl         lectura, comandos de UI y comandos extra
-    │   └── registry.pl      descubrimiento y validación de juegos
+    │   ├── registry.pl      descubrimiento y validación de juegos
+    │   └── ui.pl            estilos semánticos de consola
     ├── search/
     │   └── minimax.pl       negamax + poda alfa-beta
     ├── games/
