@@ -1,8 +1,9 @@
 # Framework de Juegos con IA (Prolog)
 
 Framework extensible de juegos de mesa con IA basada en búsqueda adversarial
-(negamax + poda alfa-beta). Cuatro juegos incluidos: Nim, Tic-tac-toe,
-Conecta 4, Reversi.
+(negamax + poda alfa-beta). Cinco juegos incluidos: Nim, Tic-tac-toe,
+Conecta 4, Reversi y Sudoku. Los cuatro primeros usan el motor de búsqueda;
+Sudoku usa CLP(FD) para resolver y un DCG para leer movimientos.
 
 El núcleo es declarativo: cada juego se describe con hechos y reglas, el estado
 es un término inmutable que se pasa por argumento y la búsqueda es una relación
@@ -25,20 +26,32 @@ El menú principal permite:
 - Elegir juego.
 - Configurar Jugador 2 como humano (PvP), IA (PvE) o IA vs IA (espectador).
 - Elegir quién empieza (Jugador 1 o Jugador 2).
-- Ajustar la dificultad de la IA (fácil / medio / difícil).
+- Ajustar la dificultad (de la IA en los juegos con motor, del puzzle en Sudoku).
+
+Los juegos que declaran `mode(single)` omiten la configuración de Jugador 2 y
+el turno inicial. Sudoku es el único juego de un jugador: la dificultad
+seleccionada determina cuántas celdas vienen rellenas (fácil 45, medio 36,
+difícil 28) y el tablero se genera al azar en cada partida con solución única.
 
 Durante el turno humano, el prompt de movimiento acepta:
 
 - Un número (o una letra, en Reversi) → movimiento.
+- En Sudoku, `columna fila valor` → por ejemplo `16 9` escribe un 9 en la
+  columna 1, fila 6. También se aceptan `169`, `1 6 9` y separadores como
+  comas o dos puntos.
 - `/help` → lista de comandos disponibles.
-- `/hint` o `!` → sugerencia del mejor movimiento.
+- `/hint` o `!` → sugerencia del mejor movimiento. En Sudoku usa el solver
+  CLP(FD), no el motor de búsqueda adversarial.
 - `/explain` o `?` → ranking de la última decisión de la IA.
 - `/undo` o `-` → deshacer el último movimiento.
-- `/resign` o `/surrender` → te rindes; cuenta como derrota.
+- `/resign` o `/surrender` → te rindes; en Sudoku equivale a abandonar.
 - `/exit` → abandonar la partida actual (no cuenta en estadísticas).
+- `/solve` → en Sudoku, muestra una solución del tablero actual.
+- `/check` → en Sudoku, comprueba si el tablero actual sigue teniendo solución.
 
 El menú acumula estadísticas de la sesión (victorias J1 / J2 / empates) y las
-muestra al volver tras cada partida.
+muestra al volver tras cada partida. Una partida de Sudoku resuelta cuenta como
+victoria de Jugador 1.
 
 ## Arquitectura
 
@@ -55,21 +68,27 @@ de despacho entre la interfaz y el motor:
        │
        ▼
     games/*.pl         (3) dominio: implementación del contrato
+       │
+       ▼
+    puzzles/*.pl       (3) dominio auxiliar: generación y solver
 
 Las tres capas funcionales son interfaz, motor y dominio. `dispatch.pl` no
 tiene lógica de negocio: es un router que delega cada llamada al módulo del
 juego. No cuenta como capa porque no aporta semántica, solo indirección.
+`puzzles/sudoku.pl` pertenece al dominio: contiene la generación del tablero,
+el modelo CLP(FD) y el DCG de lectura. `games/sudoku.pl` es un adaptador
+delgado que traduce ese dominio al contrato del framework.
 
 El flujo declarativo está en el dominio y el motor: las reglas del juego son
 cláusulas, `legal_move/2` genera alternativas por backtracking y `findall/3`
 las materializa para que el motor las evalúe. El motor y el dispatch no
 conocen ningún juego concreto; solo el contrato y el registro. **Añadir un
-juego no modifica el motor, ni el dispatch, ni el menú.**
+juego que implemente el contrato no modifica el motor ni el dispatch.**
 
 ## Contrato de juego
 
 Cada juego es un módulo Prolog que implementa diez predicados requeridos y,
-opcionalmente, tres avanzados.
+opcionalmente, seis avanzados.
 
 Requeridos:
 
@@ -83,17 +102,26 @@ Opcionales (detectados vía current_predicate/1 en main.pl):
     search_depth/1      profundidad de búsqueda por defecto (default: 8)
     format_move/3       representación legible de un movimiento
     show_victory/1      visualización al finalizar la partida
+    mode/1              two_player (default) o single
+    initial_state/2     recibe una configuración (p. ej. dificultad) al crear el estado
+    hint/2              alternativa a minimax para el comando /hint
 
 Los requeridos los usan el motor y la interfaz. Los opcionales solo los usa
-la interfaz si el juego los define.
+la interfaz si el juego los define. `mode(single)` evita los prompts de
+Jugador 2 y del turno inicial; `initial_state/2` recibe la dificultad elegida
+y `hint/2` evita que `/hint` use minimax en Sudoku.
 
 ## Añadir un juego
 
 1. Crear `app/games/mi_juego.pl` implementando el contrato.
-2. Añadir una línea a `app/core/registry.pl`:
+2. Si la lógica de dominio es reutilizable o voluminosa, separarla en
+   `app/puzzles/mi_juego.pl` y llamarla desde el adaptador, como hace Sudoku.
+3. Añadir una línea a `app/core/registry.pl`:
 
        game(mi_juego, 'games/mi_juego.pl', 'Jugar Mi Juego').
 
+Para un juego de un jugador, añadir además `mode(single)`; si necesita recibir
+la dificultad, `initial_state/2`; y si el hint no debe usar minimax, `hint/2`.
 Nada más. El motor, el dispatch y el menú se adaptan automáticamente.
 
 ## Conceptos declarativos demostrados
@@ -102,22 +130,24 @@ Nada más. El motor, el dispatch y el menú se adaptan automáticamente.
 |---|---|
 | Hechos y reglas | `games/*.pl`, `core/registry.pl` |
 | Unificación y pattern matching | `apply_move/3`, `terminal/2` y `turn/2` en cada juego; meta-llamadas en `core/dispatch.pl` |
-| Recursión | `minimax:value_ab/6`, `main:game_loop/7`, `reversi:walk_collect/8` |
+| Recursión | `minimax:value_ab/6`, `main:game_loop/7`, `reversi:walk_collect/8`, `sudoku_puzzle:segments/3` |
 | `findall/3` para materializar backtracking | `minimax:move_scores/4`, `reversi:all_flips/4` |
+| CLP(FD) | `puzzles/sudoku.pl`: `ins 1..9`, `all_distinct/1`, `labeling/2` |
+| DCG | `puzzles/sudoku.pl`: `sudoku_move//1` |
 | Meta-programación (`Game:predicate(...)`) | `core/dispatch.pl` |
-| Módulos Prolog | `core/`, `search/`, `games/` |
+| Módulos Prolog | `core/`, `search/`, `games/`, `puzzles/` |
 | If-then-else (`->`) | `main:play_turn/8`, `terminal/2` en cada juego |
 | Cut (`!`) para determinismo y control de bucles | `terminal/2`, `human_move/2`, funciones de presentación |
 | Negación por fallo (`\+`) sobre objetivos ground | `terminal/2` en Tic-tac-toe, Conecta 4 y Reversi |
 | Inmutabilidad: estado por argumento | Motor y juegos (la UI mantiene buffers aparte) |
-| `assert`/`retract` para estado de UI e infraestructura | `core/input.pl` (buffers de `? ! -`), `core/registry.pl` (ruta base) |
+| `assert`/`retract` para estado de UI e infraestructura | `core/input.pl` (buffers de `? ! -` y comandos extra), `core/registry.pl` (ruta base) |
 
 El motor de búsqueda (`search/minimax.pl`) no usa `assert`/`retract`: el
 estado del juego se pasa íntegramente por argumento. Las mutaciones están
 fuera de la lógica de juego: `core/input.pl` mantiene buffers de UI para los
-comandos `?`, `!` y `-`, y `core/registry.pl` guarda la ruta base en un hecho
-dinámico al cargarse. Ninguna de esas mutaciones participa en la búsqueda ni
-en las reglas.
+comandos `?`, `!` y `-`, y para los comandos extra de cada juego;
+`core/registry.pl` guarda la ruta base en un hecho dinámico al cargarse.
+Ninguna de esas mutaciones participa en la búsqueda ni en las reglas.
 
 ## Decisiones de diseño
 
@@ -134,20 +164,23 @@ en las reglas.
 3. **`read_move_atom/1` separado de `read_integer/1`.** `read_integer/1`
    solo lee un entero (menú y configuración) y no interpreta comandos.
    `read_move_atom/1` interpreta los comandos `?` `!` `-` y se usa solo en
-   prompts de movimiento. Los juegos no saben que esos comandos existen:
-   llaman a `input:read_move/1` (o `input:read_move_atom/1`) y reciben un
-   entero (o átomo).
+   prompts de movimiento. Los juegos no implementan esos comandos: llaman a
+   `input:read_move/1` (o `input:read_move_atom/1`) y reciben un entero (o
+   átomo). Sudoku registra además `/solve` y `/check` como comandos extra
+   temporales; `read_move_atom/1` los devuelve como átomos y el propio juego
+   los interpreta.
 
 4. **Undo vía `throw`/`catch`.** El comando `-` dispara
    `throw(undo_requested)` desde `input` hasta `game_loop`, pasando por
    `human_move` sin que este sepa que existe el undo. La alternativa
-   (devolver un átomo `undo`) obligaría a los 4 juegos a distinguir entre
+   (devolver un átomo `undo`) obligaría a cada juego a distinguir entre
    "entero" y "undo".
 
 5. **Predicados opcionales vía `current_predicate/1`.** `format_move/3`,
-   `show_victory/1` y `search_depth/1` permiten a cada juego personalizar
-   su comportamiento sin tocar el framework. `main.pl` detecta en runtime
-   si el juego los define y actúa en consecuencia.
+   `show_victory/1`, `search_depth/1`, `mode/1`, `initial_state/2` y `hint/2`
+   permiten a cada juego personalizar su comportamiento sin tocar el
+   framework. `main.pl` detecta en runtime si el juego los define y actúa en
+   consecuencia.
 
 6. **Profundidad de búsqueda por juego.** Nim y Tic-tac-toe usan 8; Conecta 4
    y Reversi usan 4. La profundidad base se define en `search_depth/1` y se
@@ -159,6 +192,21 @@ en las reglas.
 7. **Move ordering en Conecta 4.** La lista `[4,3,5,2,6,1,7]` prueba primero
    el centro. Eso produce cortes alfa-beta más tempranos y reduce el tiempo
    de búsqueda al inicio de la partida.
+
+8. **Sudoku sin forzar el contrato de dos jugadores.** `mode(single)` le dice
+   a `main.pl` que no pregunte por Jugador 2 ni por el turno inicial. El
+   adaptador conserva el contrato (`terminal/2`, `apply_move/3`, `show/1`,
+   etc.) pero mantiene siempre el turno en `player1`. `initial_state/2` recibe
+   la dificultad de forma explícita, sin estado dinámico, y `hint/2` evita que
+   `/hint` llame a minimax, que no tiene sentido en un puzzle de un jugador.
+
+9. **CLP(FD) en lugar de búsqueda adversarial para Sudoku.** El tablero se
+   modela con 81 variables, `ins 1..9`, `all_distinct/1` por fila, columna y
+   caja, y `labeling([ff], Vars)` para resolver. La generación parte de una
+   cuadrícula completa construida con el patrón base y permutaciones
+   aleatorias de dígitos, bandas y pilas; después vacía celdas al azar y
+   conserva el cambio solo si el puzzle sigue teniendo solución única. El
+   parser de movimientos es un DCG que ignora espacios y separadores.
 
 ## Limitaciones conocidas
 
@@ -173,6 +221,8 @@ en las reglas.
 - Los tests verifican el contrato de cada juego, no la optimalidad de la IA.
   No hay tests de propiedades como "la IA nunca pierde desde una posición
   ganadora".
+- Generar un Sudoku difícil comprueba la unicidad de la solución con CLP(FD),
+  por lo que puede tardar del orden de un segundo al empezar la partida.
 - Las estadísticas de sesión no persisten entre ejecuciones del programa.
 
 ## Tests
@@ -186,10 +236,14 @@ La suite (plunit) cubre:
   `apply_move`, `terminal`, `evaluate`).
 - Casos específicos: victoria horizontal / vertical / diagonal, empate,
   gravedad en Conecta 4, volteo en Reversi.
-- Una prueba de integración por juego (`minimax:best_move/4` devuelve un
-  movimiento legal o el esperado en una posición conocida).
-- Roundtrip de los buffers de `input` (hint, undo, explain) y del parser de
-  comandos (`/help`, `/hint`, `/explain`, `/undo`, `/resign`, `/exit`).
+- Sudoku: solver CLP(FD), tablero resuelto, generación con el número de pistas
+  y solución única de cada dificultad, parser DCG, hint (incluida la
+  corrección de un valor erróneo), terminal y visualización.
+- Una prueba de integración por juego con motor (`minimax:best_move/4`
+  devuelve un movimiento legal o el esperado en una posición conocida).
+- Roundtrip de los buffers de `input` (hint, undo, explain, comandos extra) y
+  del parser de comandos (`/help`, `/hint`, `/explain`, `/undo`, `/resign`,
+  `/exit`).
 
 ## Estructura
 
@@ -197,7 +251,7 @@ La suite (plunit) cubre:
     ├── main.pl              punto de entrada
     ├── core/
     │   ├── dispatch.pl      despacho dinámico a módulos
-    │   ├── input.pl         lectura y comandos de UI (? ! -)
+    │   ├── input.pl         lectura, comandos de UI y comandos extra
     │   └── registry.pl      registro declarativo de juegos
     ├── search/
     │   └── minimax.pl       negamax + poda alfa-beta
@@ -205,5 +259,8 @@ La suite (plunit) cubre:
     │   ├── nim.pl
     │   ├── tictactoe.pl
     │   ├── connect4.pl
-    │   └── reversi.pl
+    │   ├── reversi.pl
+    │   └── sudoku.pl        adaptador al contrato
+    ├── puzzles/
+    │   └── sudoku.pl        generación, CLP(FD) y DCG
     └── tests.pl             suite plunit
