@@ -24,6 +24,7 @@ esos comandos son la parte imperativa, separada del motor.
 El menú principal permite:
 
 - Elegir juego.
+- Ver el nombre y la descripción de cualquier juego antes de empezar.
 - Configurar Jugador 2 como humano (PvP), IA (PvE) o IA vs IA (espectador).
 - Elegir quién empieza (Jugador 1 o Jugador 2).
 - Ajustar la dificultad (de la IA en los juegos con motor, del puzzle en Sudoku).
@@ -91,8 +92,12 @@ juego que implemente el contrato no modifica el motor ni el dispatch.**
 
 ## Contrato de juego
 
-Cada juego es un módulo Prolog que implementa diez predicados requeridos y,
-opcionalmente, seis avanzados.
+Cada juego es un módulo Prolog que declara sus metadatos y, además,
+implementa diez predicados de contrato y, opcionalmente, seis avanzados.
+
+Metadatos requeridos:
+
+    name/1              description/1
 
 Requeridos:
 
@@ -100,6 +105,9 @@ Requeridos:
     terminal/2          evaluate/2        show/1
     human_move/2        first_player/1    turn/2
     swap_turn/2
+
+El nombre y la descripción pertenecen al módulo del juego; el registry solo
+guarda el nombre del módulo y la ruta del archivo.
 
 Opcionales (detectados vía current_predicate/1 en main.pl):
 
@@ -117,16 +125,18 @@ y `hint/2` evita que `/hint` use minimax en Sudoku.
 
 ## Añadir un juego
 
-1. Crear `app/games/mi_juego.pl` implementando el contrato.
+1. Crear `app/games/mi_juego.pl` implementando el contrato y exportando
+   `name/1` y `description/1`.
 2. Si la lógica de dominio es reutilizable o voluminosa, separarla en
    `app/puzzles/mi_juego.pl` y llamarla desde el adaptador, como hace Sudoku.
 3. Añadir una línea a `app/core/registry.pl`:
 
-       game(mi_juego, 'games/mi_juego.pl', 'Jugar Mi Juego').
+       game(mi_juego, 'games/mi_juego.pl').
 
 Para un juego de un jugador, añadir además `mode(single)`; si necesita recibir
 la dificultad, `initial_state/2`; y si el hint no debe usar minimax, `hint/2`.
-Nada más. El motor, el dispatch y el menú se adaptan automáticamente.
+Nada más. El motor, el dispatch y el menú se adaptan automáticamente, incluido
+el texto `Jugar <nombre>` y la opción de ver la descripción.
 
 ## Conceptos declarativos demostrados
 
@@ -163,7 +173,8 @@ Ninguna de esas mutaciones participa en la búsqueda ni en las reglas.
 2. **Registry declarativo en lugar de `use_module` hardcodeado.** Los juegos
    se cargan dinámicamente en runtime vía `load_files/2` con `imports([])`,
    lo que evita conflictos entre módulos que exportan los mismos nombres.
-   Añadir un juego es una línea en el registry, no un cambio en dispatch.
+   Añadir un juego es una línea en el registry más sus metadatos en el propio
+   módulo, no un cambio en dispatch ni en el menú.
 
 3. **`read_move_atom/1` separado de `read_integer/1`.** `read_integer/1`
    solo lee un entero (menú y configuración) y no interpreta comandos.
@@ -241,8 +252,9 @@ La suite (plunit) cubre:
 - Casos específicos: victoria horizontal / vertical / diagonal, empate,
   gravedad en Conecta 4, volteo y pass en Reversi, y rechazo de movimientos
   ilegales.
-- Registro y modo de juego: lista de juegos, carga idempotente y detección de
-  `mode(single)` solo cuando lo declara el módulo del juego.
+- Registro, metadatos y modo de juego: lista de juegos, nombre y descripción
+  declarados por cada módulo, carga idempotente y detección de `mode(single)`
+  solo cuando lo declara el módulo del juego.
 - Sudoku: solver CLP(FD), tablero resuelto, rechazo de tableros inválidos,
   generación con el número de pistas y solución única de cada dificultad,
   parser DCG, hint (incluida la corrección de un valor erróneo), terminal y
@@ -261,7 +273,7 @@ La suite (plunit) cubre:
     ├── core/
     │   ├── dispatch.pl      despacho dinámico a módulos
     │   ├── input.pl         lectura, comandos de UI y comandos extra
-    │   └── registry.pl      registro declarativo de juegos
+    │   └── registry.pl      registro declarativo de módulos de juego
     ├── search/
     │   └── minimax.pl       negamax + poda alfa-beta
     ├── games/
