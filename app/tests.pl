@@ -7,6 +7,7 @@
 :- use_module(library(plunit)).
 :- use_module('core/dispatch', []).
 :- use_module('core/input', []).
+:- use_module('core/ui', []).
 :- use_module('search/minimax', []).
 :- use_module('core/registry', []).
 
@@ -796,3 +797,35 @@ test(cmd_undo_handler_throws, [throws(undo_requested)]) :-
         input:clear_undo_handler).
 
 :- end_tests(commands).
+
+% ----- Console styling -----
+:- begin_tests(ui).
+
+test(ui_captured_output_stays_plain) :-
+    with_output_to(atom(Out),
+                   (   ui:title('Titulo'),
+                       ui:info('Información'),
+                       ui:warning('Aviso'),
+                       ui:error('Error'),
+                       ui:victory('Gana'),
+                       ui:draw('Empate')
+                   )),
+    atom_codes(Out, Codes),
+    assertion(\+ memberchk(27, Codes)),
+    assertion(sub_atom(Out, _, _, _, 'Titulo')),
+    assertion(sub_atom(Out, _, _, _, 'Información')).
+
+test(ui_banner_keeps_title) :-
+    with_output_to(atom(Out), ui:banner('Nim')),
+    assertion(sub_atom(Out, _, _, _, 'Nim')),
+    assertion(sub_atom(Out, _, _, _, '=====')).
+
+test(ui_menu_option_formats_text) :-
+    with_output_to(atom(Out), ui:menu_option(3, 'Jugar ~w', [nim])),
+    assertion(Out == '3. Jugar nim\n').
+
+test(ui_prompt_has_no_newline) :-
+    with_output_to(atom(Out), ui:prompt('Opción: ')),
+    assertion(Out == 'Opción: ').
+
+:- end_tests(ui).

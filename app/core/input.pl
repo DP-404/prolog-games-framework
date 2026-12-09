@@ -13,6 +13,8 @@
                   set_extra_commands/1, clear_extra_commands/0,
                   parse_command/2, run_command/1]).
 
+:- use_module('./ui', []).
+
 :- dynamic last_explain/1.
 :- dynamic hint_provider/1.
 :- dynamic undo_handler/1.
@@ -102,7 +104,7 @@ run_command(resign)  :- throw(resign_requested).
 run_command(exit)    :- throw(exit_game).
 
 show_help :-
-    writeln('  Comandos disponibles:'),
+    ui:title('  Comandos disponibles:'),
     writeln('    /help       esta ayuda'),
     writeln('    /hint       sugiere el mejor movimiento (alias: !)'),
     writeln('    /explain    ranking de la última decisión de la IA (alias: ?)'),
@@ -111,7 +113,7 @@ show_help :-
     writeln('    /exit       abandona la partida actual (no cuenta en stats)'),
     forall(extra_command(Command, Description),
            format('    ~w  ~w~n', [Command, Description])),
-    write('  > ').
+    ui:prompt('  > ').
 
 % ----- Move reads (interpret commands, then return the raw atom) -----
 
@@ -127,7 +129,7 @@ read_move_atom(S) :-
         ;   extra_command(Lower, _)
         ->  S = Lower
         ;   atom_concat('/', _, Lower)
-        ->  writeln('  Comando desconocido. /help para ver comandos.'),
+        ->  ui:error('  Comando desconocido. /help para ver comandos.'),
             read_move_atom(S)
         ;   S = Lower
         )
@@ -144,20 +146,21 @@ read_move(N) :-
 
 show_last_explain :-
     (   last_explain(Scores)
-    ->  writeln('  Última decisión de la IA:'),
+    ->  ui:title('  Última decisión de la IA:'),
         forall(member(V-M, Scores),
                format('    ~w → ~w~n', [M, V])),
-        write('  > ')
-    ;   writeln('  (sin explicación disponible todavía)'),
-        write('  > ')
+        ui:prompt('  > ')
+    ;   ui:warning('  (sin explicación disponible todavía)'),
+        ui:prompt('  > ')
     ).
 
 show_last_hint :-
     (   hint_provider(G),
         catch(call(G, Move), _, fail)
-    ->  format('  Sugerencia: ~w~n  > ', [Move])
-    ;   writeln('  (sin sugerencia disponible)'),
-        write('  > ')
+    ->  ui:hint('  Sugerencia: ~w', [Move]),
+        ui:prompt('  > ')
+    ;   ui:warning('  (sin sugerencia disponible)'),
+        ui:prompt('  > ')
     ).
 
 % Throws undo_requested on success. Fails quietly on unavailable undo.
@@ -165,9 +168,9 @@ handle_undo :-
     (   undo_handler(G)
     ->  (   catch(call(G), _, fail)
         ->  throw(undo_requested)
-        ;   writeln('  (no se puede deshacer)'),
-            write('  > ')
+        ;   ui:warning('  (no se puede deshacer)'),
+            ui:prompt('  > ')
         )
-    ;   writeln('  (undo no disponible en este contexto)'),
-        write('  > ')
+    ;   ui:warning('  (undo no disponible en este contexto)'),
+        ui:prompt('  > ')
     ).

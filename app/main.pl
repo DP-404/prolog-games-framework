@@ -3,6 +3,7 @@
 :- use_module(core/dispatch).
 :- use_module(search/minimax).
 :- use_module(core/input).
+:- use_module(core/ui).
 
 :- initialization(main, main).
 
@@ -11,29 +12,26 @@
 main :-
     registry:load_all,
     show_command_notice,
-    catch(start(stats(0, 0, 0)), exit_game, (nl, writeln('Adiós.'))).
+    catch(start(stats(0, 0, 0)), exit_game, (nl, ui:info('Adiós.'))).
 
 show_command_notice :-
     nl,
-    writeln('Consejo: dentro de una partida escribe /help para ver los comandos.'),
-    writeln('En el menú de selección los comandos no funcionan.').
+    ui:tip('Consejo: dentro de una partida escribe /help para ver los comandos.'),
+    ui:info('En el menú de selección los comandos no funcionan').
 
 % ----- Main menu -----
 
 start(Stats) :-
-    nl,
-    writeln('================================='),
-    writeln('   Framework de Juegos con IA'),
-    writeln('================================='),
+    ui:banner('Framework de Juegos con IA'),
     registry:games(Names),
     length(Names, N),
     show_menu(Names, 1),
     DescriptionOption is N + 1,
     Exit is N + 2,
-    format('~w. Ver descripción de un juego~n', [DescriptionOption]),
-    format('~w. Salir~n', [Exit]),
+    ui:menu_option(DescriptionOption, 'Ver descripción de un juego'),
+    ui:menu_option(Exit, 'Salir'),
     show_stats(Stats),
-    write('Opción: '),
+    ui:prompt('Opción: '),
     input:read_integer(Option),
     (   integer(Option), Option >= 1, Option =< N
     ->  nth1(Option, Names, Game),
@@ -44,33 +42,33 @@ start(Stats) :-
         pause,
         start(Stats)
     ;   Option == Exit
-    ->  writeln('Adiós.')
-    ;   writeln('Opción inválida.'), nl, start(Stats)
+    ->  ui:info('Adiós.')
+    ;   ui:error('Opción inválida.'), nl, start(Stats)
     ).
 
 show_menu([], _).
 show_menu([Game|Rest], I) :-
     registry:game_name(Game, Name),
-    format('~w. Jugar ~w~n', [I, Name]),
+    ui:menu_option(I, 'Jugar ~w', [Name]),
     I1 is I + 1,
     show_menu(Rest, I1).
 
 show_description_prompt(Names) :-
     length(Names, N),
     nl,
-    format('Número de juego (1-~w): ', [N]),
+    ui:prompt('Número de juego (1-~w): ', [N]),
     input:read_integer(Option),
     (   integer(Option), Option >= 1, Option =< N
     ->  nth1(Option, Names, Game),
         show_game_description(Game)
-    ;   writeln('Opción inválida.')
+    ;   ui:error('Opción inválida.')
     ).
 
 show_game_description(Game) :-
     registry:game_name(Game, Name),
     registry:game_description(Game, Description),
     nl,
-    format('=== ~w ===~n', [Name]),
+    ui:title('=== ~w ===', [Name]),
     format('~w~n', [Description]).
 
 show_stats(stats(W1, W2, D)) :-
@@ -78,7 +76,7 @@ show_stats(stats(W1, W2, D)) :-
     (   Total =:= 0
     ->  true
     ;   nl,
-        format('[ Victorias J1: ~w | J2: ~w | Empates: ~w ]~n', [W1, W2, D])
+        ui:stats('[ Victorias J1: ~w | J2: ~w | Empates: ~w ]', [W1, W2, D])
     ).
 
 % ----- Session: one full game -----
@@ -94,7 +92,8 @@ play_two_player(Game, StatsIn, StatsOut) :-
     configure_session(Game, P2Type, Depth, Starter, State1),
     announce_start(Game),
     player_label(Starter, StarterLabel),
-    format('Comienza ~w.~n~n', [StarterLabel]),
+    ui:info('Comienza ~w.', [StarterLabel]),
+    nl,
     catch(
         catch(
             game_loop(Game, State1, Depth, P2Type, [], Result, FinalState),
@@ -110,7 +109,7 @@ play_two_player(Game, StatsIn, StatsOut) :-
 play_single(Game, StatsIn, StatsOut) :-
     configure_single_session(Game, State1),
     announce_start(Game),
-    writeln('Comienza la partida.'),
+    ui:info('Comienza la partida.'),
     nl,
     catch(
         catch(
@@ -126,20 +125,18 @@ play_single(Game, StatsIn, StatsOut) :-
 
 announce_start(Game) :-
     registry:game_name(Game, Name),
-    nl,
-    writeln('================================='),
-    format('   ~w~n', [Name]),
-    writeln('=================================').
+    ui:banner(Name).
 
 handle_play_result(abandoned, _, _, Stats, Stats) :- !,
-    writeln('Partida abandonada.').
+    ui:warning('Partida abandonada.').
 handle_play_result(resigned(Who), Game, _, StatsIn, StatsOut) :- !,
     opponent_of(Who, Opp),
     player_label(Who, WhoLabel),
     player_label(Opp, OppLabel),
     nl,
-    format('~w se rinde.~n', [WhoLabel]),
-    format('*** ¡GANA ~w! ***~n~n', [OppLabel]),
+    ui:warning('~w se rinde.', [WhoLabel]),
+    ui:victory('*** ¡GANA ~w! ***', [OppLabel]),
+    nl,
     update_stats(Game, StatsIn, wins(Opp), StatsOut).
 handle_play_result(Result, Game, FinalState, StatsIn, StatsOut) :-
     show_result(Result, Game, FinalState),
@@ -178,7 +175,7 @@ configure_single_session(Game, State1) :-
     ).
 
 pause :-
-    nl, write('Pulsa Enter para volver al menú...'), nl,
+    nl, ui:prompt('Pulsa Enter para volver al menú...'), nl,
     read_line_to_string(user_input, _).
 
 % ----- Game loop -----
@@ -231,7 +228,7 @@ human_play(Game, State, Depth, P2Type, History, Who, Result, FinalState) :-
 
 human_turn(Game, State, Who, P2Type, History, NewState, NewHistory) :-
     player_label(Who, Label),
-    format('~n=== Turno de ~w ===~n', [Label]),
+    nl, ui:turn('=== Turno de ~w ===', [Label]),
     input:register_hint_provider(hint_for(Game, State)),
     input:register_undo_handler(throw_undo(History, P2Type)),
     setup_call_cleanup(
@@ -272,19 +269,19 @@ undo(human, [S0|Rest], S0, Rest) :- !.
 
 ai_turn(Game, State, Depth, Who, NewState) :-
     player_label(Who, Label),
-    nl, format('=== Turno de ~w (IA) ===~n', [Label]),
-    writeln('IA pensando...'),
+    nl, ui:turn('=== Turno de ~w (IA) ===', [Label]),
+    ui:info('IA pensando...'),
     minimax:move_scores(Game, State, Depth, Scores),
     Scores = [_-TopM|_],
     format_move_or_raw(Game, State, TopM, FmtMove),
-    format('IA juega: ~w~n', [FmtMove]),
+    ui:info('IA juega: ~w', [FmtMove]),
     format_scores(Game, State, Scores, FmtScores),
     input:store_explain(FmtScores),
     dispatch:apply_move(Game, State, TopM, NewState).
 
 ai_turn_spectator(Game, State, Depth, Who, NewState) :-
     ai_turn(Game, State, Depth, Who, NewState),
-    write('Pulsa Enter para el siguiente movimiento...'),
+    ui:prompt('Pulsa Enter para el siguiente movimiento...'),
     nl,
     read_line_to_string(user_input, _).
 
@@ -320,9 +317,9 @@ default_result(wins(Winner), Game) :-
     ->  Label = '*** ¡GANA JUGADOR 1! ***'
     ;   Label = '*** ¡GANA JUGADOR 2! ***'
     ),
-    nl, writeln(Label), nl.
+    nl, ui:victory(Label), nl.
 default_result(draw, _) :-
-    nl, writeln('*** EMPATE ***'), nl.
+    nl, ui:draw('*** EMPATE ***'), nl.
 
 % ----- Session statistics -----
 
@@ -344,29 +341,29 @@ update_stats(Game, stats(W1, W2, D), Result, StatsOut) :-
 
 ask_player2_type(P2Type) :-
     nl,
-    writeln('¿Quién juega como Jugador 2?'),
-    writeln('1. Humano'),
-    writeln('2. IA'),
-    writeln('3. IA vs IA (espectador)'),
-    write('Opción: '),
+    ui:title('¿Quién juega como Jugador 2?'),
+    ui:menu_option(1, 'Humano'),
+    ui:menu_option(2, 'IA'),
+    ui:menu_option(3, 'IA vs IA (espectador)'),
+    ui:prompt('Opción: '),
     input:read_integer(Option),
     (   Option == 1 -> P2Type = human
     ;   Option == 2 -> P2Type = ai
     ;   Option == 3 -> P2Type = ai_ai
-    ;   writeln('Opción inválida.'), ask_player2_type(P2Type)
+    ;   ui:error('Opción inválida.'), ask_player2_type(P2Type)
     ).
 
 % Returns an abstract player1|player2, independent of the game's own turn atoms.
 ask_who_starts(Starter) :-
     nl,
-    writeln('¿Quién empieza?'),
-    writeln('1. Jugador 1'),
-    writeln('2. Jugador 2'),
-    write('Opción: '),
+    ui:title('¿Quién empieza?'),
+    ui:menu_option(1, 'Jugador 1'),
+    ui:menu_option(2, 'Jugador 2'),
+    ui:prompt('Opción: '),
     input:read_integer(Option),
     (   Option == 1 -> Starter = player1
     ;   Option == 2 -> Starter = player2
-    ;   writeln('Opción inválida.'), ask_who_starts(Starter)
+    ;   ui:error('Opción inválida.'), ask_who_starts(Starter)
     ).
 
 ask_difficulty(Difficulty) :-
@@ -374,16 +371,16 @@ ask_difficulty(Difficulty) :-
 
 ask_difficulty(Label, Difficulty) :-
     nl,
-    format('~w:~n', [Label]),
-    writeln('1. Fácil'),
-    writeln('2. Medio'),
-    writeln('3. Difícil'),
-    write('Opción: '),
+    ui:title('~w:', [Label]),
+    ui:menu_option(1, 'Fácil'),
+    ui:menu_option(2, 'Medio'),
+    ui:menu_option(3, 'Difícil'),
+    ui:prompt('Opción: '),
     input:read_integer(Option),
     (   Option == 1 -> Difficulty = easy
     ;   Option == 2 -> Difficulty = medium
     ;   Option == 3 -> Difficulty = hard
-    ;   writeln('Opción inválida.'), ask_difficulty(Label, Difficulty)
+    ;   ui:error('Opción inválida.'), ask_difficulty(Label, Difficulty)
     ).
 
 depth_for(Game, Difficulty, Depth) :-
