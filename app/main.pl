@@ -95,7 +95,10 @@ play(Game, StatsIn, StatsOut) :-
     ).
 
 play_two_player(Game, StatsIn, StatsOut) :-
-    configure_session(Game, P2Type, Depth, State1),
+    configure_session(Game, P2Type, Depth, Starter, State1),
+    announce_start(Game),
+    player_label(Starter, StarterLabel),
+    format('Comienza ~w.~n~n', [StarterLabel]),
     catch(
         catch(
             game_loop(Game, State1, Depth, P2Type, [], Result, FinalState),
@@ -110,6 +113,9 @@ play_two_player(Game, StatsIn, StatsOut) :-
 
 play_single(Game, StatsIn, StatsOut) :-
     configure_single_session(Game, State1),
+    announce_start(Game),
+    writeln('Comienza la partida.'),
+    nl,
     catch(
         catch(
             game_loop(Game, State1, 0, human, [], Result, FinalState),
@@ -121,6 +127,13 @@ play_single(Game, StatsIn, StatsOut) :-
     ),
     handle_play_result(Result, Game, FinalState, StatsIn, StatsOut),
     pause.
+
+announce_start(Game) :-
+    registry:game_name(Game, Name),
+    nl,
+    writeln('================================='),
+    format('   ~w~n', [Name]),
+    writeln('=================================').
 
 handle_play_result(abandoned, _, _, Stats, Stats) :- !,
     writeln('Partida abandonada.').
@@ -139,7 +152,7 @@ handle_play_result(Result, Game, FinalState, StatsIn, StatsOut) :-
 opponent_of(player1, player2).
 opponent_of(player2, player1).
 
-configure_session(Game, P2Type, Depth, State1) :-
+configure_session(Game, P2Type, Depth, Starter, State1) :-
     input:clear_explain,
     input:clear_hint_provider,
     input:clear_undo_handler,
