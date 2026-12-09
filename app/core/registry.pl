@@ -1,6 +1,6 @@
 % Declarative game registry: the single source of truth for available games.
 % Adding a game = one game/3 fact + the game module file.
-:- module(registry, [game/3, games/1, load_game/1]).
+:- module(registry, [game/3, games/1, load_game/1, game_mode/2]).
 
 :- dynamic base_dir/1.
 
@@ -27,4 +27,16 @@ load_game(Name) :-
         atomic_list_concat([Base, '/', Path], Full),
         absolute_file_name(Full, Abs, [access(read)]),
         load_files(Abs, [silent(true), imports([])])
+    ).
+
+% A game opts into single-player only when its own module defines mode/1.
+% current_predicate/1 alone is not enough: SWI-Prolog provides a built-in
+% mode/1, so every loaded module would look like it declares a mode.
+game_mode(Name, Mode) :-
+    load_game(Name),
+    (   current_predicate(Name:mode/1),
+        \+ predicate_property(Name:mode(_), imported_from(_)),
+        \+ predicate_property(Name:mode(_), built_in)
+    ->  call(Name:mode(Mode))
+    ;   Mode = two_player
     ).

@@ -351,6 +351,18 @@ test(sud_show_victory_no_crash) :-
 
 :- end_tests(sudoku).
 
+% ----- Single-player opt-in -----
+:- begin_tests(game_mode).
+
+% The built-in system:mode/1 must not make two-player games look single.
+test(nim_is_two_player, [true(Mode == two_player)]) :-
+    registry:game_mode(nim, Mode).
+
+test(sudoku_is_single, [true(Mode == single)]) :-
+    registry:game_mode(sudoku, Mode).
+
+:- end_tests(game_mode).
+
 % ----- Input handlers -----
 :- begin_tests(input_handlers).
 

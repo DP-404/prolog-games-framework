@@ -65,7 +65,7 @@ show_stats(stats(W1, W2, D)) :-
 
 % Games may declare mode(single) to opt out of the two-player setup.
 play(Game, StatsIn, StatsOut) :-
-    (   game_mode(Game, single)
+    (   registry:game_mode(Game, single)
     ->  play_single(Game, StatsIn, StatsOut)
     ;   play_two_player(Game, StatsIn, StatsOut)
     ).
@@ -97,12 +97,6 @@ play_single(Game, StatsIn, StatsOut) :-
     ),
     handle_play_result(Result, Game, FinalState, StatsIn, StatsOut),
     pause.
-
-game_mode(Game, Mode) :-
-    (   current_predicate(Game:mode/1)
-    ->  call(Game:mode(Mode))
-    ;   Mode = two_player
-    ).
 
 handle_play_result(abandoned, _, _, Stats, Stats) :- !,
     writeln('Partida abandonada.').
@@ -316,6 +310,7 @@ update_stats(Game, stats(W1, W2, D), Result, StatsOut) :-
 % ----- Configuration prompts -----
 
 ask_player2_type(P2Type) :-
+    nl,
     writeln('¿Quién juega como Jugador 2?'),
     writeln('1. Humano'),
     writeln('2. IA'),
@@ -330,6 +325,7 @@ ask_player2_type(P2Type) :-
 
 % Returns an abstract player1|player2, independent of the game's own turn atoms.
 ask_who_starts(Starter) :-
+    nl,
     writeln('¿Quién empieza?'),
     writeln('1. Jugador 1'),
     writeln('2. Jugador 2'),
