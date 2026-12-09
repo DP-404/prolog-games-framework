@@ -9,7 +9,7 @@
 % ----- Startup -----
 
 main :-
-    forall(registry:game(N, _, _),
+    forall(registry:game(N, _),
         (   registry:load_game(N)
         ->  true
         ;   format('Warning: could not load ~w~n', [N])
@@ -32,7 +32,9 @@ start(Stats) :-
     registry:games(Names),
     length(Names, N),
     show_menu(Names, 1),
-    Exit is N + 1,
+    DescriptionOption is N + 1,
+    Exit is N + 2,
+    format('~w. Ver descripción de un juego~n', [DescriptionOption]),
     format('~w. Salir~n', [Exit]),
     show_stats(Stats),
     write('Opción: '),
@@ -41,6 +43,10 @@ start(Stats) :-
     ->  nth1(Option, Names, Game),
         play(Game, Stats, Stats2),
         start(Stats2)
+    ;   Option == DescriptionOption
+    ->  show_description_prompt(Names),
+        pause,
+        start(Stats)
     ;   Option == Exit
     ->  writeln('Adiós.')
     ;   writeln('Opción inválida.'), nl, start(Stats)
@@ -48,10 +54,28 @@ start(Stats) :-
 
 show_menu([], _).
 show_menu([Game|Rest], I) :-
-    registry:game(Game, _, Desc),
-    format('~w. ~w~n', [I, Desc]),
+    registry:game_name(Game, Name),
+    format('~w. Jugar ~w~n', [I, Name]),
     I1 is I + 1,
     show_menu(Rest, I1).
+
+show_description_prompt(Names) :-
+    length(Names, N),
+    nl,
+    format('Número de juego (1-~w): ', [N]),
+    input:read_integer(Option),
+    (   integer(Option), Option >= 1, Option =< N
+    ->  nth1(Option, Names, Game),
+        show_game_description(Game)
+    ;   writeln('Opción inválida.')
+    ).
+
+show_game_description(Game) :-
+    registry:game_name(Game, Name),
+    registry:game_description(Game, Description),
+    nl,
+    format('=== ~w ===~n', [Name]),
+    format('~w~n', [Description]).
 
 show_stats(stats(W1, W2, D)) :-
     Total is W1 + W2 + D,

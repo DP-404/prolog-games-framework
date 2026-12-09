@@ -10,6 +10,7 @@
 %   format_move/3     human-readable moves
 %   show_victory/1    final board
 :- module(sudoku, [
+    name/1, description/1,
     initial_state/1, initial_state/2, legal_move/2, apply_move/3, terminal/2,
     evaluate/2, show/1, human_move/2, first_player/1, turn/2,
     swap_turn/2, mode/1, hint/2, format_move/3, show_victory/1
@@ -20,6 +21,11 @@
 :- use_module('../puzzles/sudoku', []).
 
 mode(single).
+
+% ----- Metadata -----
+
+name('Sudoku').
+description('Tablero de 9x9. Completa las celdas vacías con dígitos del 1 al 9 sin repetir en cada fila, columna o caja de 3x3; las celdas fijas no se pueden modificar.').
 
 % ----- State -----
 

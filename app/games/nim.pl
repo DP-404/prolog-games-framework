@@ -3,6 +3,7 @@
 % i.e. the player to move when all piles are empty loses.
 % Heuristic: XOR of pile sizes (normal-play losing positions have XOR = 0).
 :- module(nim, [
+    name/1, description/1,
     initial_state/1, legal_move/2, apply_move/3, terminal/2,
     evaluate/2, show/1, human_move/2, first_player/1, turn/2,
     swap_turn/2
@@ -10,6 +11,11 @@
 
 :- use_module(library(lists)).
 :- use_module('../core/input', []).
+
+% ----- Metadata -----
+
+name('Nim').
+description('Tres montones de 3, 4 y 5 piezas. Por turnos, retira 1 o más piezas de un solo montón; gana quien retira la última.').
 
 % ----- State -----
 

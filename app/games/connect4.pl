@@ -2,6 +2,7 @@
 % Move order [4,3,5,2,6,1,7] tries the center first, improving alpha-beta.
 % Heuristic: for each 4-window, score own pieces if uncontested.
 :- module(connect4, [
+    name/1, description/1,
     initial_state/1, legal_move/2, apply_move/3, terminal/2,
     evaluate/2, show/1, human_move/2, first_player/1, turn/2,
     swap_turn/2, search_depth/1
@@ -9,6 +10,11 @@
 
 :- use_module(library(lists)).
 :- use_module('../core/input', []).
+
+% ----- Metadata -----
+
+name('Conecta 4').
+description('Tablero de 6x7. Por turnos, deja caer una ficha en una columna y ocupa la posición libre más baja; gana quien alinea cuatro fichas en cualquier dirección.').
 
 % ----- State -----
 

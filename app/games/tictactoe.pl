@@ -1,6 +1,7 @@
 % Tic-tac-toe on a 3x3 board, cell 1-9 reading left-to-right, top-to-bottom.
 % Heuristic: sum of (line own pieces without opponent) minus the opponent's.
 :- module(tictactoe, [
+    name/1, description/1,
     initial_state/1, legal_move/2, apply_move/3, terminal/2,
     evaluate/2, show/1, human_move/2, first_player/1, turn/2,
     swap_turn/2
@@ -8,6 +9,11 @@
 
 :- use_module(library(lists)).
 :- use_module('../core/input', []).
+
+% ----- Metadata -----
+
+name('Tic-tac-toe').
+description('Tablero de 3x3. Por turnos, coloca tu símbolo en una celda libre; gana quien completa una fila, columna o diagonal, o empata si se llena el tablero.').
 
 % ----- State -----
 

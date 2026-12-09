@@ -641,6 +641,27 @@ test(registry_load_is_idempotent) :-
     registry:load_game(sudoku),
     assertion(current_module(sudoku)).
 
+test(registry_has_no_description_fact, [fail]) :-
+    current_predicate(registry:game/3).
+
+test(registry_all_games_have_metadata) :-
+    registry:games(Games),
+    forall(member(G, Games),
+           (   registry:game_name(G, Name),
+               atom(Name),
+               Name \== '',
+               registry:game_description(G, Description),
+               atom(Description),
+               Description \== '',
+               \+ sub_atom(Name, 0, _, _, 'Jugar')
+           )).
+
+test(registry_metadata_example, [true(Name == 'Sudoku')]) :-
+    registry:game_name(sudoku, Name),
+    registry:game_description(sudoku, Description),
+    assertion(atom(Description)),
+    assertion(Description \== '').
+
 :- end_tests(registry).
 
 % ----- Single-player opt-in -----
