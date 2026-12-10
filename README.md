@@ -58,6 +58,9 @@ Durante el turno humano, el prompt de movimiento acepta:
 - `/solve` → en Sudoku, muestra una solución del tablero actual.
 - `/check` → en Sudoku, comprueba si el tablero actual sigue teniendo solución.
 
+Un comando no consume el turno: al terminar su salida, el prompt del juego
+vuelve a mostrarse para que el jugador escriba el movimiento.
+
 El menú acumula estadísticas de la sesión (victorias J1 / J2 / empates) y las
 muestra al volver tras cada partida. Una partida de Sudoku resuelta cuenta como
 victoria de Jugador 1.
@@ -307,6 +310,8 @@ La suite (plunit) cubre:
 - Roundtrip de los buffers de `input` (hint, undo, explain, comandos extra) y
   del parser y la ejecución de comandos (`/help` con comandos extra, `/hint`,
   `/explain`, `/undo`, `/resign`, `/exit`).
+- Bucle de lectura de movimientos con entrada simulada: un comando no consume
+  el turno y el prompt del juego se imprime otra vez.
 - Estilos de consola: los predicados de `core/ui.pl` conservan el texto y no
   emiten secuencias ANSI cuando la salida se captura en un átomo.
 - Tableros: marcos con caracteres de dibujo, piezas y fichas coloreadas, y
