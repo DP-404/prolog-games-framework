@@ -90,6 +90,11 @@ predicados con nombre (`title/1`, `turn/1`, `warning/1`, etc.). Si la salida no
 es una terminal, o si el flag `color_term` está en `false`, el texto se emite
 sin secuencias ANSI.
 
+Los tableros usan `ui:styled/3` para colorear celdas y caracteres de dibujo
+(`┌ ─ │ ┼`) para los marcos. En Sudoku, las pistas fijas van en amarillo, los
+valores del jugador en cian y los conflictos con fondo rojo. La consola debe
+usar UTF-8.
+
 El flujo declarativo está en el dominio y el motor: las reglas del juego son
 cláusulas, `legal_move/2` genera alternativas por backtracking y `findall/3`
 las materializa para que el motor las evalúe. El motor y el dispatch no
@@ -234,10 +239,11 @@ Ninguna de esas mutaciones participa en la búsqueda ni en las reglas.
    conserva el cambio solo si el puzzle sigue teniendo solución única. El
    parser de movimientos es un DCG que ignora espacios y separadores.
 
-10. **Estilos con nombre en lugar de códigos ANSI dispersos.** `core/ui.pl`
-    concentra el color y los atributos de cada tipo de mensaje. La interfaz
-    pide `ui:error/1`, `ui:hint/1` o `ui:victory/1` en lugar de recordar
-    secuencias; cambiar la paleta o desactivar el color es un cambio local.
+10. **Estilos con nombre y una puerta genérica.** `core/ui.pl` concentra los
+    estilos semánticos de los mensajes (`error/1`, `hint/1`, `victory/1`, etc.)
+    y expone `styled/3` para las celdas de tablero. La interfaz usa los
+    primeros; cada juego elige los atributos concretos de sus piezas. Cambiar
+    un estilo de mensaje o desactivar el color es un cambio local.
     `ansi_format/3` ya respeta las terminales sin color y el flag `color_term`.
 
 ## Limitaciones conocidas
@@ -285,6 +291,8 @@ La suite (plunit) cubre:
   `/explain`, `/undo`, `/resign`, `/exit`).
 - Estilos de consola: los predicados de `core/ui.pl` conservan el texto y no
   emiten secuencias ANSI cuando la salida se captura en un átomo.
+- Tableros: marcos con caracteres de dibujo, piezas y fichas coloreadas, y
+  detección de conflictos de Sudoku sin marcar las celdas fijas.
 
 ## Estructura
 
