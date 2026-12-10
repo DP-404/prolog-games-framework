@@ -11,6 +11,7 @@
 
 :- use_module(library(lists)).
 :- use_module('../core/input', []).
+:- use_module('../core/ui', []).
 
 % ----- Metadata -----
 
@@ -72,13 +73,25 @@ xor_list([H|T], X) :-
 show(state(Piles, Turn)) :-
     nl,
     show_piles(Piles, 1),
-    format('Turno: ~w~n', [Turn]).
+    show_turn(Turn).
 
 show_piles([], _).
 show_piles([H|T], I) :-
-    format('  Montón ~w: ~w~n', [I, H]),
+    ui:styled([fg(cyan)], '  Montón ~w: ', [I]),
+    show_pieces(H),
+    nl,
     I1 is I + 1,
     show_piles(T, I1).
+
+show_pieces(0) :-
+    !,
+    ui:styled([faint], '(vacío)', []).
+show_pieces(N) :-
+    forall(between(1, N, _), ui:styled([fg(yellow)], '● ', [])),
+    ui:styled([faint], '(~w)', [N]).
+
+show_turn(player1) :- ui:styled_line([bold, fg(red)], 'Turno: Jugador 1', []).
+show_turn(player2) :- ui:styled_line([bold, fg(cyan)], 'Turno: Jugador 2', []).
 
 % ----- Human input -----
 
@@ -89,14 +102,14 @@ human_move(state(Piles, _), remove(I, N)) :-
     nth1(I, Piles, Size),
     ( Size > 0
     -> ask_range('Cantidad', 1, Size, N), !
-    ;  format('Ese montón está vacío, elige otro.~n'), fail
+    ;  ui:error('Ese montón está vacío, elige otro.'), fail
     ).
 
 ask_range(Label, Min, Max, Value) :-
     repeat,
-    format('~w (~w-~w): ', [Label, Min, Max]),
+    ui:prompt('~w (~w-~w): ', [Label, Min, Max]),
     input:read_move(V),
     ( integer(V), V >= Min, V =< Max
     -> Value = V, !
-    ;  format('Valor inválido.~n'), fail
+    ;  ui:error('Valor inválido.'), fail
     ).

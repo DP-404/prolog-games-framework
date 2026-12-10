@@ -42,7 +42,7 @@ start(Stats) :-
         pause,
         start(Stats)
     ;   Option == Exit
-    ->  ui:info('Adiós.')
+    ->  nl, ui:info('Adiós.')
     ;   ui:error('Opción inválida.'), nl, start(Stats)
     ).
 
@@ -128,7 +128,7 @@ announce_start(Game) :-
     ui:banner(Name).
 
 handle_play_result(abandoned, _, _, Stats, Stats) :- !,
-    ui:warning('Partida abandonada.').
+    nl, ui:warning('Partida abandonada.').
 handle_play_result(resigned(Who), Game, _, StatsIn, StatsOut) :- !,
     opponent_of(Who, Opp),
     player_label(Who, WhoLabel),

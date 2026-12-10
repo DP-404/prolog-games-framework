@@ -15,6 +15,7 @@
 
 :- use_module(library(lists)).
 :- use_module('../core/input', []).
+:- use_module('../core/ui', []).
 
 % ----- Metadata -----
 
@@ -182,15 +183,23 @@ show(state(Board, Turn)) :-
     nl,
     findall(I, real_move(state(Board, Turn), I), Moves),
     letter_map(Moves, Map),
-    write('    1 2 3 4 5 6 7 8'), nl,
+    ui:styled_line([fg(cyan)], '     1   2   3   4   5   6   7   8', []),
+    grid('   ┌───┬───┬───┬───┬───┬───┬───┬───┐'),
     show_rows(Board, 1, Map),
-    format('Turno: ~w~n', [Turn]),
+    grid('   └───┴───┴───┴───┴───┴───┴───┴───┘'),
+    show_turn(Turn),
     (   Moves == []
     ->  true
     ;   nl,
-        writeln('Movimientos legales:'),
+        ui:title('Movimientos legales:'),
         show_move_list(Moves, Map, 1)
     ).
+
+grid(Text) :-
+    ui:styled_line([fg(cyan)], '~w', [Text]).
+
+grid_cell(Text) :-
+    ui:styled([fg(cyan)], '~w', [Text]).
 
 % Legal cells are labeled a, b, c, ... to make them visible on the board.
 letter_map(Moves, Map) :-
@@ -203,9 +212,13 @@ nth_letter(N, L) :-
 
 show_rows(_, 9, _) :- !.
 show_rows(Board, R, Map) :-
-    format('~w |', [R]),
+    ui:styled([fg(cyan)], ' ~w │', [R]),
     show_row(Board, R, 1, Map),
     nl,
+    (   R < 8
+    ->  grid('   ├───┼───┼───┼───┼───┼───┼───┼───┤')
+    ;   true
+    ),
     R1 is R + 1,
     show_rows(Board, R1, Map).
 
@@ -214,24 +227,27 @@ show_row(Board, R, C, Map) :-
     rc_to_index(R, C, I),
     nth1(I, Board, P),
     fmt_cell(I, P, Map),
-    write('|'),
+    grid_cell('│'),
     C1 is C + 1,
     show_row(Board, R, C1, Map).
 
-% Empty legal cells are shown with their letter, not a blank.
+% X is red, O is cyan; legal empty cells show their green letter.
 fmt_cell(I, e, Map) :-
     memberchk(L-I, Map),
     !,
-    write(L).
-fmt_cell(_, e, _) :- !, write(' ').
-fmt_cell(_, x, _) :- !, write('X').
-fmt_cell(_, o, _) :- !, write('O').
+    ui:styled([bold, fg(green)], ' ~w ', [L]).
+fmt_cell(_, e, _) :- !, ui:styled([faint], ' · ', []).
+fmt_cell(_, x, _) :- !, ui:styled([bold, fg(red)], ' X ', []).
+fmt_cell(_, o, _) :- !, ui:styled([bold, fg(cyan)], ' O ', []).
+
+show_turn(x) :- ui:styled_line([bold, fg(red)], 'Turno: X (Jugador 1)', []).
+show_turn(o) :- ui:styled_line([bold, fg(cyan)], 'Turno: O (Jugador 2)', []).
 
 show_move_list([], _, _).
 show_move_list([I|Rest], Map, N) :-
     memberchk(L-I, Map),
     index_to_rc(I, R, C),
-    format('  ~w. ~w → (~w,~w)~n', [N, L, R, C]),
+    ui:styled_line([fg(green)], '  ~w. ~w → (~w,~w)', [N, L, R, C]),
     N1 is N + 1,
     show_move_list(Rest, Map, N1).
 
@@ -242,16 +258,18 @@ show_victory(state(Board, _)) :-
     count(Board, o, Co),
     build_victory_board(Cx, Co, VB),
     nl,
-    writeln('=== Resultado final ==='),
-    write('    1 2 3 4 5 6 7 8'), nl,
+    ui:title('=== Resultado final ==='),
+    ui:styled_line([fg(cyan)], '     1   2   3   4   5   6   7   8', []),
+    grid('   ┌───┬───┬───┬───┬───┬───┬───┬───┐'),
     show_victory_rows(VB, 1),
+    grid('   └───┴───┴───┴───┴───┴───┴───┴───┘'),
     nl,
-    format('J1 (X): ~w~n', [Cx]),
-    format('J2 (O): ~w~n', [Co]),
+    ui:styled_line([bold, fg(red)], 'J1 (X): ~w', [Cx]),
+    ui:styled_line([bold, fg(cyan)], 'J2 (O): ~w', [Co]),
     nl,
-    (   Cx > Co -> writeln('*** ¡GANA JUGADOR 1! ***')
-    ;   Co > Cx -> writeln('*** ¡GANA JUGADOR 2! ***')
-    ;   writeln('*** EMPATE ***')
+    (   Cx > Co -> ui:victory('*** ¡GANA JUGADOR 1! ***')
+    ;   Co > Cx -> ui:victory('*** ¡GANA JUGADOR 2! ***')
+    ;   ui:draw('*** EMPATE ***')
     ),
     nl.
 
@@ -266,9 +284,13 @@ cell_for(_, _, _, e).
 
 show_victory_rows(_, 9) :- !.
 show_victory_rows(Board, R) :-
-    format('~w |', [R]),
+    ui:styled([fg(cyan)], ' ~w │', [R]),
     show_victory_row(Board, R, 1),
     nl,
+    (   R < 8
+    ->  grid('   ├───┼───┼───┼───┼───┼───┼───┼───┤')
+    ;   true
+    ),
     R1 is R + 1,
     show_victory_rows(Board, R1).
 
@@ -276,11 +298,11 @@ show_victory_row(_, _, 9) :- !.
 show_victory_row(Board, R, C) :-
     rc_to_index(R, C, I),
     nth1(I, Board, P),
-    (   P == x -> write('X')
-    ;   P == o -> write('O')
-    ;   write(' ')
+    (   P == x -> ui:styled([bold, fg(red)], ' X ', [])
+    ;   P == o -> ui:styled([bold, fg(cyan)], ' O ', [])
+    ;   ui:styled([faint], ' · ', [])
     ),
-    write('|'),
+    grid_cell('│'),
     C1 is C + 1,
     show_victory_row(Board, R, C1).
 
@@ -303,17 +325,17 @@ format_move(_, Move, Move).
 human_move(State, Move) :-
     findall(I, real_move(State, I), Moves),
     (   Moves == []
-    ->  writeln('(sin movimientos legales, pasas)'),
+    ->  ui:warning('(sin movimientos legales, pasas)'),
         Move = pass
     ;   length(Moves, N),
         nth_letter(N, LastL),
         letter_map(Moves, Map),
         repeat,
-        format('Elige movimiento (a-~w o 1-~w): ', [LastL, N]),
+        ui:prompt('Elige movimiento (a-~w o 1-~w): ', [LastL, N]),
         input:read_move_atom(Raw),
         (   parse_move(Raw, Moves, Map, I)
         ->  Move = place(I), !
-        ;   writeln('Movimiento inválido.'), fail
+        ;   ui:error('Movimiento inválido.'), fail
         )
     ).
 

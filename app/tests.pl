@@ -101,6 +101,10 @@ test(nim_evaluate_losing_position, [true(V == -998)]) :-
 test(nim_show_no_crash) :-
     with_output_to(atom(_), nim:show(state([3,4,5], player1))).
 
+test(nim_show_uses_pieces) :-
+    with_output_to(atom(Out), nim:show(state([3,4,5], player1))),
+    assertion(sub_atom(Out, _, _, _, '●')).
+
 :- end_tests(nim).
 
 % ----- Tic-tac-toe -----
@@ -159,6 +163,12 @@ test(ttt_evaluate_initial, [true(V == 0)]) :-
 test(ttt_show_no_crash) :-
     tictactoe:initial_state(S),
     with_output_to(atom(_), tictactoe:show(S)).
+
+test(ttt_show_uses_box_drawing) :-
+    tictactoe:initial_state(S),
+    with_output_to(atom(Out), tictactoe:show(S)),
+    assertion(sub_atom(Out, _, _, _, '┌')),
+    assertion(sub_atom(Out, _, _, _, '┼')).
 
 :- end_tests(tictactoe).
 
@@ -261,6 +271,12 @@ test(c4_evaluate_initial, [true(V == 0)]) :-
 test(c4_show_no_crash) :-
     connect4:initial_state(S),
     with_output_to(atom(_), connect4:show(S)).
+
+test(c4_show_uses_box_drawing) :-
+    connect4:initial_state(S),
+    with_output_to(atom(Out), connect4:show(S)),
+    assertion(sub_atom(Out, _, _, _, '┌')),
+    assertion(sub_atom(Out, _, _, _, '┼')).
 
 :- end_tests(connect4).
 
@@ -385,6 +401,12 @@ test(rev_format_pass, [true(F == pass)]) :-
 test(rev_show_no_crash) :-
     reversi:initial_state(S),
     with_output_to(atom(_), reversi:show(S)).
+
+test(rev_show_uses_box_drawing) :-
+    reversi:initial_state(S),
+    with_output_to(atom(Out), reversi:show(S)),
+    assertion(sub_atom(Out, _, _, _, '┌')),
+    assertion(sub_atom(Out, _, _, _, '┼')).
 
 :- end_tests(reversi).
 
@@ -616,6 +638,25 @@ test(sud_show_no_crash) :-
     sudoku_solution(Board),
     with_output_to(atom(_), sudoku:show(state(Board, Board))).
 
+test(sud_show_uses_box_drawing) :-
+    sudoku_solution(Board),
+    with_output_to(atom(Out), sudoku:show(state(Board, Board))),
+    assertion(sub_atom(Out, _, _, _, '┌')),
+    assertion(sub_atom(Out, _, _, _, '┼')).
+
+test(sud_empty_cells_use_black_square) :-
+    zero_board(81, Board),
+    with_output_to(atom(Out), sudoku:show(state(Board, Board))),
+    atom_codes(Out, Codes),
+    assertion(memberchk(0x25A0, Codes)).
+
+test(sud_conflicts_ignore_givens, [true(Conflicts == [2])]) :-
+    zero_board(81, B0),
+    place_pieces([1], 5, B0, Puzzle),
+    place_pieces([1], 5, B0, B1),
+    place_pieces([2], 5, B1, Board),
+    sudoku:conflict_cells(Puzzle, Board, Conflicts).
+
 test(sud_show_victory_no_crash) :-
     sudoku_solution(Board),
     with_output_to(atom(_), sudoku:show_victory(state(Board, Board))).
@@ -818,7 +859,7 @@ test(ui_captured_output_stays_plain) :-
 test(ui_banner_keeps_title) :-
     with_output_to(atom(Out), ui:banner('Nim')),
     assertion(sub_atom(Out, _, _, _, 'Nim')),
-    assertion(sub_atom(Out, _, _, _, '=====')).
+    assertion(sub_atom(Out, _, _, _, '═════')).
 
 test(ui_menu_option_formats_text) :-
     with_output_to(atom(Out), ui:menu_option(3, 'Jugar ~w', [nim])),

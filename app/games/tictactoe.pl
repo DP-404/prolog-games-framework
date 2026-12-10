@@ -9,6 +9,7 @@
 
 :- use_module(library(lists)).
 :- use_module('../core/input', []).
+:- use_module('../core/ui', []).
 
 % ----- Metadata -----
 
@@ -99,23 +100,42 @@ count_equal(List, X, N) :-
 show(state(Board, Turn)) :-
     Board = [A,B,C,D,E,F,G,H,I],
     nl,
-    write(' '), fmt_cell(A), write(' | '), fmt_cell(B), write(' | '), fmt_cell(C), nl,
-    writeln('---+---+---'),
-    write(' '), fmt_cell(D), write(' | '), fmt_cell(E), write(' | '), fmt_cell(F), nl,
-    writeln('---+---+---'),
-    write(' '), fmt_cell(G), write(' | '), fmt_cell(H), write(' | '), fmt_cell(I), nl,
-    format('Turno: ~w~n', [Turn]).
+    grid('   ┌───┬───┬───┐'),
+    row([A,B,C]),
+    grid('   ├───┼───┼───┤'),
+    row([D,E,F]),
+    grid('   ├───┼───┼───┤'),
+    row([G,H,I]),
+    grid('   └───┴───┴───┘'),
+    show_turn(Turn).
 
-fmt_cell(e) :- !, write(' ').
-fmt_cell(X) :- write(X).
+grid(Text) :-
+    ui:styled_line([fg(cyan)], '~w', [Text]).
+
+grid_cell(Text) :-
+    ui:styled([fg(cyan)], '~w', [Text]).
+
+row([A,B,C]) :-
+    grid_cell('   │'),
+    cell(A), grid_cell('│'),
+    cell(B), grid_cell('│'),
+    cell(C), grid_cell('│'),
+    nl.
+
+cell(e) :- !, ui:styled([], '   ', []).
+cell(x) :- !, ui:styled([bold, fg(red)], ' X ', []).
+cell(o) :- !, ui:styled([bold, fg(cyan)], ' O ', []).
+
+show_turn(x) :- ui:styled_line([bold, fg(red)], 'Turno: X', []).
+show_turn(o) :- ui:styled_line([bold, fg(cyan)], 'Turno: O', []).
 
 % ----- Human input -----
 
 human_move(state(Board, _), position(P)) :-
     repeat,
-    format('Tu movimiento (1-9): '),
+    ui:prompt('Tu movimiento (1-9): '),
     input:read_move(P),
     ( integer(P), P >= 1, P =< 9, nth1(P, Board, e)
     -> !
-    ;  format('Posición inválida.~n'), fail
+    ;  ui:error('Posición inválida.'), fail
     ).

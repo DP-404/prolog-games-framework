@@ -18,6 +18,7 @@
 
 :- use_module(library(lists)).
 :- use_module('../core/input', []).
+:- use_module('../core/ui', []).
 :- use_module('../puzzles/sudoku', []).
 
 mode(single).
@@ -81,54 +82,117 @@ evaluate(state(_, Board), Value) :-
 
 % ----- Display -----
 
-show(state(_, Board)) :-
+show(state(Puzzle, Board)) :-
     nl,
-    show_board(Board),
+    show_board(Puzzle, Board),
     sudoku_puzzle:empty_count(Board, Empty),
-    format('Celdas vacías: ~w~n', [Empty]).
+    ui:info('Celdas vacías: ~w', [Empty]).
 
-show_board(Board) :-
-    write('     1 2 3   4 5 6   7 8 9'), nl,
-    write('   +-------+-------+-------+'), nl,
-    show_rows(Board, 1),
-    write('   +-------+-------+-------+'), nl.
+show_board(Puzzle, Board) :-
+    ui:styled_line([fg(cyan)], '     1  2  3   4  5  6   7  8  9', []),
+    grid('   ┌─────────┬─────────┬─────────┐'),
+    conflict_cells(Puzzle, Board, Conflicts),
+    show_rows(Puzzle, Board, 1, Conflicts),
+    grid('   └─────────┴─────────┴─────────┘').
 
-show_rows(_, 10) :-
+grid(Text) :-
+    ui:styled_line([fg(cyan)], '~w', [Text]).
+
+show_rows(_, _, 10, _) :-
     !.
-show_rows(Board, Row) :-
-    format(' ~w |', [Row]),
-    show_row(Board, Row, 1),
+show_rows(Puzzle, Board, Row, Conflicts) :-
+    ui:styled([fg(cyan)], ' ~w │', [Row]),
+    show_row(Puzzle, Board, Row, 1, Conflicts),
     nl,
     (   Row =:= 3
-    ->  write('   +-------+-------+-------+'), nl
+    ->  grid('   ├─────────┼─────────┼─────────┤')
     ;   Row =:= 6
-    ->  write('   +-------+-------+-------+'), nl
+    ->  grid('   ├─────────┼─────────┼─────────┤')
     ;   true
     ),
     Row1 is Row + 1,
-    show_rows(Board, Row1).
+    show_rows(Puzzle, Board, Row1, Conflicts).
 
-show_row(_, _, 10) :-
+show_row(_, _, _, 10, _) :-
     !.
-show_row(Board, Row, Column) :-
+show_row(Puzzle, Board, Row, Column, Conflicts) :-
     sudoku_puzzle:index(Row, Column, I),
     nth1(I, Board, Value),
-    write(' '),
-    (   Value =:= 0 -> write('.') ; write(Value) ),
-    (   Column =:= 3 -> write(' |')
-    ;   Column =:= 6 -> write(' |')
-    ;   Column =:= 9 -> write(' |')
+    nth1(I, Puzzle, Given),
+    write_cell(I, Value, Given, Conflicts),
+    (   Column =:= 3
+    ->  grid_cell('│')
+    ;   Column =:= 6
+    ->  grid_cell('│')
+    ;   Column =:= 9
+    ->  grid_cell('│')
     ;   true
     ),
     Column1 is Column + 1,
-    show_row(Board, Row, Column1).
+    show_row(Puzzle, Board, Row, Column1, Conflicts).
 
-show_victory(state(_, Board)) :-
+grid_cell(Text) :-
+    ui:styled([fg(cyan)], '~w', [Text]).
+
+% Givens stay yellow; entries in conflict get a red background. The empty
+% glyph is U+25A0 (black square), which fills the cell and stays visible
+% without relying on a background color.
+empty_glyph(Glyph) :-
+    atom_codes(Glyph, [0x25A0]).
+
+write_cell(I, Value, Given, Conflicts) :-
+    (   Given =\= 0
+    ->  Style = [bold, fg(yellow)],
+        Glyph = Value
+    ;   Value =:= 0
+    ->  Style = [],
+        empty_glyph(Glyph)
+    ;   memberchk(I, Conflicts)
+    ->  Style = [bold, fg(white), bg(red)],
+        Glyph = Value
+    ;   Style = [bold, fg(cyan)],
+        Glyph = Value
+    ),
+    ui:styled(Style, ' ~w ', [Glyph]).
+
+% A player value conflicts when it repeats another value in its row, column
+% or 3x3 box. Givens are excluded so they can keep their yellow stroke.
+conflict_cells(Puzzle, Board, Conflicts) :-
+    findall(I, conflicting_cell(Puzzle, Board, I), Is),
+    sort(Is, Conflicts).
+
+conflicting_cell(Puzzle, Board, I) :-
+    nth1(I, Puzzle, Given),
+    Given =:= 0,
+    nth1(I, Board, Value),
+    Value =\= 0,
+    findall(J,
+            (   nth1(J, Board, Value),
+                J =\= I,
+                peer(I, J)
+            ),
+            Peers),
+    Peers \== [].
+
+peer(I, J) :-
+    cell_rc(I, R1, C1),
+    cell_rc(J, R2, C2),
+    (   R1 =:= R2
+    ;   C1 =:= C2
+    ;   (R1-1) // 3 =:= (R2-1) // 3,
+        (C1-1) // 3 =:= (C2-1) // 3
+    ).
+
+cell_rc(I, R, C) :-
+    R is (I-1) // 9 + 1,
+    C is (I-1) mod 9 + 1.
+
+show_victory(state(Puzzle, Board)) :-
     nl,
-    writeln('=== Resultado final ==='),
-    show_board(Board),
+    ui:title('=== Resultado final ==='),
+    show_board(Puzzle, Board),
     nl,
-    writeln('*** ¡SUDOKU RESUELTO! ***'),
+    ui:victory('*** ¡SUDOKU RESUELTO! ***'),
     nl.
 
 % ----- Optional: solver-backed hint -----
@@ -153,7 +217,7 @@ human_move(State, Move) :-
 
 human_move_loop(state(Puzzle, Board), Move) :-
     repeat,
-    write('Movimiento (columna fila valor, ej. 16 9): '),
+    ui:prompt('Movimiento (columna fila valor, ej. 16 9): '),
     input:read_move_atom(Raw),
     (   Raw == '/solve'
     ->  show_solution(Puzzle, Board),
@@ -163,12 +227,12 @@ human_move_loop(state(Puzzle, Board), Move) :-
         fail
     ;   sudoku_puzzle:parse_move(Raw, Candidate)
     ->  (   move_error(Puzzle, Board, Candidate, Error)
-        ->  writeln(Error),
+        ->  ui:error('~w', [Error]),
             fail
         ;   Move = Candidate,
             !
         )
-    ;   writeln('Formato inválido. Usa columna fila valor, por ejemplo 16 9.'),
+    ;   ui:error('Formato inválido. Usa columna fila valor, por ejemplo 16 9.'),
         fail
     ).
 
@@ -185,20 +249,20 @@ move_error(Puzzle, Board, place(Column, Row, Value), Error) :-
 
 show_solution(Puzzle, Board) :-
     (   sudoku_puzzle:solve(Board, Solution)
-    ->  nl, writeln('Solución:'), show_board(Solution), nl
+    ->  nl, ui:title('Solución:'), show_board(Board, Solution), nl
     ;   sudoku_puzzle:solve(Puzzle, Solution)
     ->  nl,
-        writeln('El tablero actual no tiene solución.'),
-        writeln('Una solución del puzzle original es:'),
-        show_board(Solution),
+        ui:warning('El tablero actual no tiene solución.'),
+        ui:info('Una solución del puzzle original es:'),
+        show_board(Puzzle, Solution),
         nl
-    ;   writeln('No se encontró solución.'), nl
+    ;   ui:error('No se encontró solución.'), nl
     ).
 
 check_board(Board) :-
     sudoku_puzzle:empty_count(Board, Empty),
     (   sudoku_puzzle:solve(Board, _)
-    ->  format('Vas bien: quedan ~w celdas vacías.~n', [Empty])
-    ;   writeln('El tablero actual no tiene solución; revisa los valores.')
+    ->  ui:info('Vas bien: quedan ~w celdas vacías.', [Empty])
+    ;   ui:error('El tablero actual no tiene solución; revisa los valores.')
     ),
     nl.

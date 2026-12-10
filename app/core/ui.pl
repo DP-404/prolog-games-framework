@@ -17,7 +17,8 @@
     turn/1, turn/2,
     stats/1, stats/2,
     menu_option/2, menu_option/3,
-    prompt/1, prompt/2
+    prompt/1, prompt/2,
+    styled/3, styled_line/3
 ]).
 
 :- use_module(library(ansi_term)).
@@ -25,50 +26,50 @@
 % ----- Decorative headings -----
 
 banner(Title) :-
-    Line = '=================================',
+    Line = '═════════════════════════════════',
     nl,
     ansi_format([fg(cyan)], '~w~n', [Line]),
     ansi_format([bold, fg(cyan)], '   ~w~n', [Title]),
     ansi_format([fg(cyan)], '~w~n', [Line]).
 
 title(Text) :- title('~w', [Text]).
-title(Format, Args) :- styled([bold, fg(cyan)], Format, Args).
+title(Format, Args) :- styled_line([bold, fg(cyan)], Format, Args).
 
 % ----- Informational text -----
 
 info(Text) :- info('~w', [Text]).
-info(Format, Args) :- styled([fg(cyan)], Format, Args).
+info(Format, Args) :- styled_line([fg(cyan)], Format, Args).
 
 tip(Text) :- tip('~w', [Text]).
-tip(Format, Args) :- styled([fg(green)], Format, Args).
+tip(Format, Args) :- styled_line([fg(green)], Format, Args).
 
 hint(Text) :- hint('~w', [Text]).
-hint(Format, Args) :- styled([fg(green)], Format, Args).
+hint(Format, Args) :- styled_line([fg(green)], Format, Args).
 
 success(Text) :- success('~w', [Text]).
-success(Format, Args) :- styled([bold, fg(green)], Format, Args).
+success(Format, Args) :- styled_line([bold, fg(green)], Format, Args).
 
 % ----- Warnings and errors -----
 
 warning(Text) :- warning('~w', [Text]).
-warning(Format, Args) :- styled([fg(yellow)], Format, Args).
+warning(Format, Args) :- styled_line([fg(yellow)], Format, Args).
 
 error(Text) :- error('~w', [Text]).
-error(Format, Args) :- styled([bold, fg(red)], Format, Args).
+error(Format, Args) :- styled_line([bold, fg(red)], Format, Args).
 
 % ----- Turn and result markers -----
 
 turn(Text) :- turn('~w', [Text]).
-turn(Format, Args) :- styled([bold, fg(magenta)], Format, Args).
+turn(Format, Args) :- styled_line([bold, fg(magenta)], Format, Args).
 
 victory(Text) :- victory('~w', [Text]).
-victory(Format, Args) :- styled([bold, fg(green)], Format, Args).
+victory(Format, Args) :- styled_line([bold, fg(green)], Format, Args).
 
 draw(Text) :- draw('~w', [Text]).
-draw(Format, Args) :- styled([bold, fg(yellow)], Format, Args).
+draw(Format, Args) :- styled_line([bold, fg(yellow)], Format, Args).
 
 stats(Text) :- stats('~w', [Text]).
-stats(Format, Args) :- styled([fg(yellow)], Format, Args).
+stats(Format, Args) :- styled_line([fg(yellow)], Format, Args).
 
 % ----- Menu and prompts -----
 
@@ -81,8 +82,13 @@ menu_option(Number, Format, Args) :-
 prompt(Text) :- prompt('~w', [Text]).
 prompt(Format, Args) :- ansi_format([bold], Format, Args).
 
-% ----- Shared helper -----
+% ----- Shared helpers -----
 
+% Generic entry point used by the games for board cells. Style is an
+% ansi_term attribute list, e.g. [bold, fg(red)] or [fg(white), bg(red)].
 styled(Style, Format, Args) :-
-    ansi_format(Style, Format, Args),
+    ansi_format(Style, Format, Args).
+
+styled_line(Style, Format, Args) :-
+    styled(Style, Format, Args),
     nl.

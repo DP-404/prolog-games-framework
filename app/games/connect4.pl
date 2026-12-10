@@ -10,6 +10,7 @@
 
 :- use_module(library(lists)).
 :- use_module('../core/input', []).
+:- use_module('../core/ui', []).
 
 % ----- Metadata -----
 
@@ -129,21 +130,33 @@ weight(3, 50).
 
 show(state(Board, Turn)) :-
     nl,
-    write(' 1 2 3 4 5 6 7'), nl,
+    ui:styled_line([fg(cyan)], '    1   2   3   4   5   6   7', []),
+    grid('  ┌───┬───┬───┬───┬───┬───┬───┐'),
     (   winner_cells(Board, _, Cells)
     ->  Highlight = Cells
     ;   Highlight = []
     ),
     show_rows(Board, 1, Highlight),
-    format('Turno: ~w~n', [Turn]).
+    grid('  └───┴───┴───┴───┴───┴───┴───┘'),
+    show_turn(Turn).
+
+grid(Text) :-
+    ui:styled_line([fg(cyan)], '~w', [Text]).
+
+grid_cell(Text) :-
+    ui:styled([fg(cyan)], '~w', [Text]).
 
 show_rows(_, 7, _) :- !.
 show_rows(Board, R, Highlight) :-
     Start is (R-1)*7 + 1,
     End is R*7,
-    write('|'),
+    grid_cell('  │'),
     show_row(Board, Start, End, Highlight),
     nl,
+    (   R < 6
+    ->  grid('  ├───┼───┼───┼───┼───┼───┼───┤')
+    ;   true
+    ),
     R1 is R + 1,
     show_rows(Board, R1, Highlight).
 
@@ -151,33 +164,36 @@ show_row(_, I, End, _) :- I > End, !.
 show_row(Board, I, End, Highlight) :-
     nth1(I, Board, C),
     fmt_cell(I, C, Highlight),
-    write('|'),
+    grid_cell('│'),
     I1 is I + 1,
     show_row(Board, I1, End, Highlight).
 
-% Winning line is shown in uppercase (X/O), rest lowercase (x/o).
+% Winning cells keep their colour and gain an underline.
 fmt_cell(I, C, Highlight) :-
     (   memberchk(I, Highlight)
     ->  fmt_winner(C)
     ;   fmt_normal(C)
     ).
 
-fmt_winner(x) :- !, write('X').
-fmt_winner(o) :- !, write('O').
-fmt_winner(e) :- !, write(' ').
+fmt_winner(x) :- !, ui:styled([bold, underline, fg(red)], ' ● ', []).
+fmt_winner(o) :- !, ui:styled([bold, underline, fg(yellow)], ' ● ', []).
+fmt_winner(e) :- !, ui:styled([faint, underline], ' · ', []).
 
-fmt_normal(e) :- !, write(' ').
-fmt_normal(x) :- !, write('x').
-fmt_normal(o) :- !, write('o').
+fmt_normal(e) :- !, ui:styled([faint], ' · ', []).
+fmt_normal(x) :- !, ui:styled([bold, fg(red)], ' ● ', []).
+fmt_normal(o) :- !, ui:styled([bold, fg(yellow)], ' ● ', []).
+
+show_turn(x) :- ui:styled_line([bold, fg(red)], 'Turno: X', []).
+show_turn(o) :- ui:styled_line([bold, fg(yellow)], 'Turno: O', []).
 
 % ----- Human input -----
 
 human_move(state(Board, _), drop(Col)) :-
     repeat,
-    format('Columna (1-7): '),
+    ui:prompt('Columna (1-7): '),
     input:read_move(Col),
     (   integer(Col), Col >= 1, Col =< 7,
         column_count(Board, Col, K), K < 6
     ->  !
-    ;   format('Columna inválida o llena.~n'), fail
+    ;   ui:error('Columna inválida o llena.'), fail
     ).
