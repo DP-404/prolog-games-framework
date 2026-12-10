@@ -1,5 +1,7 @@
 # Framework de Juegos con IA (Prolog)
 
+[![CI](https://github.com/DP-404/prolog-games-framework/actions/workflows/ci.yml/badge.svg)](https://github.com/DP-404/prolog-games-framework/actions/workflows/ci.yml)
+
 Framework extensible de juegos de mesa con IA basada en búsqueda adversarial
 (negamax + poda alfa-beta). Cinco juegos incluidos: Nim, Tic-tac-toe,
 Conecta 4, Reversi y Sudoku. Los cuatro primeros usan el motor de búsqueda;
