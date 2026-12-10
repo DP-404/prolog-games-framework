@@ -5,6 +5,7 @@
 :- module(tests, []).
 
 :- use_module(library(plunit)).
+:- use_module(library(random)).
 :- use_module('core/dispatch', []).
 :- use_module('core/input', []).
 :- use_module('core/ui', []).
@@ -40,6 +41,25 @@ two_color_board(Nx, No, Board) :-
     length(Os, No),
     maplist(=(o), Os),
     append(Xs, Os, Board).
+
+% Random playout used by the property tests: pick legal moves until the game
+% reaches a terminal state. A state that is not terminal must have a legal
+% move (no deadlocks) and the playout must finish within Max plies.
+play_to_end(Game, State, Max) :-
+    play_to_end(Game, State, 0, Max).
+
+play_to_end(Game, State, N, Max) :-
+    once(dispatch:terminal(Game, State, Res)),
+    (   Res \= ongoing
+    ->  assertion(N =< Max)
+    ;   assertion(N < Max),
+        findall(Move, dispatch:legal_move(Game, State, Move), Moves),
+        assertion(Moves \== []),
+        random_member(Move, Moves),
+        dispatch:apply_move(Game, State, Move, Next),
+        N1 is N + 1,
+        play_to_end(Game, Next, N1, Max)
+    ).
 
 % Closures registered from this module. They only work if input: stores them
 % qualified with the caller's module (tests), not with input.
@@ -699,6 +719,58 @@ test(sud_show_victory_no_crash) :-
 
 :- end_tests(sudoku).
 
+% ----- Human-readable move formatting (optional game:format_move/3) -----
+:- begin_tests(move_format).
+
+test(nim_format_move) :-
+    nim:format_move(x, remove(2, 3), F),
+    assertion(F == 'montón 2, 3 pieza(s)').
+
+test(connect4_format_move) :-
+    connect4:format_move(x, drop(4), F),
+    assertion(F == 'columna 4').
+
+test(tictactoe_format_move) :-
+    tictactoe:format_move(x, position(5), F),
+    assertion(F == 'fila 2, columna 2').
+
+test(reversi_format_move_names_the_letter) :-
+    reversi:initial_state(S),
+    once(reversi:legal_move(S, M)),
+    reversi:format_move(S, M, F),
+    assertion(sub_atom(F, _, _, _, '→ (')).
+
+test(sudoku_format_move) :-
+    sudoku:format_move(x, place(2, 1, 6), F),
+    assertion(F == '21 6 (columna 2, fila 1, valor 6)').
+
+:- end_tests(move_format).
+
+% ----- Property tests over full random playouts -----
+:- begin_tests(properties).
+
+test(nim_random_playout_terminates) :-
+    set_random(seed(1)),
+    nim:initial_state(S),
+    play_to_end(nim, S, 50).
+
+test(tictactoe_random_playout_terminates) :-
+    set_random(seed(2)),
+    tictactoe:initial_state(S),
+    play_to_end(tictactoe, S, 50).
+
+test(connect4_random_playout_terminates) :-
+    set_random(seed(3)),
+    connect4:initial_state(S),
+    play_to_end(connect4, S, 100).
+
+test(reversi_random_playout_terminates) :-
+    set_random(seed(4)),
+    reversi:initial_state(S),
+    play_to_end(reversi, S, 200).
+
+:- end_tests(properties).
+
 % ----- Registry -----
 :- begin_tests(registry).
 
@@ -882,6 +954,39 @@ test(extra_commands_roundtrip) :-
     assertion(input:extra_command('/check', 'comprueba')),
     input:clear_extra_commands,
     assertion(\+ input:extra_command(_, _)).
+
+% ----- Primitive reads and the command loop -----
+
+test(read_integer_parses) :-
+    with_input_lines(['42'], (input:read_integer(N), assertion(N == 42))).
+
+test(read_integer_text_returns_none) :-
+    with_input_lines(['abc'], (input:read_integer(N), assertion(N == none))).
+
+test(read_integer_eof, [throws(exit_game)]) :-
+    with_input_lines([], input:read_integer(_)).
+
+test(read_move_text_returns_none) :-
+    with_input_lines(['abc'], (
+        with_output_to(atom(_), input:read_move('> ', N)),
+        assertion(N == none)
+    )).
+
+test(read_move_atom_accepts_extra_command) :-
+    setup_call_cleanup(
+        input:set_extra_commands(['/solve'-'resuelve']),
+        with_input_lines(['/solve'], (
+            with_output_to(atom(_), input:read_move_atom('> ', S)),
+            assertion(S == '/solve')
+        )),
+        input:clear_extra_commands).
+
+test(read_move_atom_is_case_insensitive) :-
+    with_input_lines(['/HELP', 'ok'], (
+        with_output_to(atom(Out), input:read_move_atom('> ', S)),
+        assertion(S == 'ok'),
+        assertion(sub_atom(Out, _, _, _, 'Comandos disponibles'))
+    )).
 
 :- end_tests(input_handlers).
 

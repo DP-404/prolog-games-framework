@@ -51,6 +51,10 @@ jobs:
         working-directory: app
         run: swipl -g "load_files('tests.pl'), run_tests, halt" -t halt -q
 
+      - name: Run end-to-end tests
+        working-directory: app
+        run: bash tests_e2e.sh
+
       # The menu exercises registry discovery and module loading end to end.
       - name: Smoke test the menu
         working-directory: app
