@@ -273,7 +273,8 @@ Ninguna de esas mutaciones participa en la búsqueda ni en las reglas.
 - Conecta 4 a profundidad 4 puede fallar bloqueos de amenazas lejanas
   (efecto horizonte). A profundidad 6+ juega mejor pero tarda bastante más
   por movimiento.
-- Los tests verifican el contrato de cada juego, no la optimalidad de la IA.
+- Los tests verifican el contrato de cada juego, la terminación de partidas
+  aleatorias y la ausencia de bloqueos, pero no la optimalidad de la IA.
   No hay tests de propiedades como "la IA nunca pierde desde una posición
   ganadora".
 - Generar un Sudoku difícil comprueba la unicidad de la solución con CLP(FD),
@@ -284,6 +285,12 @@ Ninguna de esas mutaciones participa en la búsqueda ni en las reglas.
 
     cd app
     swipl -g "load_files('tests.pl'), run_tests, halt" -t halt -q
+    bash tests_e2e.sh
+
+`tests_e2e.sh` ejecuta el programa real (`swipl main.pl`) con entradas
+simuladas y comprueba el menú, las descripciones, `/hint` y `/undo` en los
+cinco juegos, la restauración del prompt tras un comando, comandos
+desconocidos, movimientos inválidos, rendición, abandono y estadísticas.
 
 La suite (plunit) cubre:
 
@@ -307,6 +314,10 @@ La suite (plunit) cubre:
   clasifica todos los legales, la línea principal es reproducible jugada a
   jugada, cuenta nodos y cortes, y `trace:render/4` formatea la línea y los
   movimientos con `format_move/3`.
+- Formato legible de movimientos en los cinco juegos (`format_move/3`).
+- Propiedades sobre partidas aleatorias: toda partida termina dentro de un
+  límite de jugadas y ningún estado no terminal se queda sin movimientos
+  legales.
 - Roundtrip de los buffers de `input` (hint, undo, explain, comandos extra) y
   del parser y la ejecución de comandos (`/help` con comandos extra, `/hint`,
   `/explain`, `/undo`, `/resign`, `/exit`).
