@@ -17,6 +17,13 @@
 
 :- use_module('./ui', []).
 
+% The handlers are closures defined by the caller (main.pl for hints and undo,
+% tests for their own cases). meta_predicate qualifies them with the caller's
+% module; without it, calling the stored goal from this module would look for
+% input:hint_for/3 or input:throw_undo/2 and fail.
+:- meta_predicate register_hint_provider(0),
+                  register_undo_handler(0).
+
 :- dynamic last_explain/1.
 :- dynamic hint_provider/1.
 :- dynamic undo_handler/1.

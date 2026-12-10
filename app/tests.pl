@@ -41,6 +41,11 @@ two_color_board(Nx, No, Board) :-
     maplist(=(o), Os),
     append(Xs, Os, Board).
 
+% Closures registered from this module. They only work if input: stores them
+% qualified with the caller's module (tests), not with input.
+my_hint(Value, suggested(Value)).
+my_undo.
+
 % Feed Lines to user_input for the duration of Goal. Used to exercise the
 % command loop without touching the real terminal.
 with_input_lines(Lines, Goal) :-
@@ -836,16 +841,33 @@ test(trace_render_uses_game_format_move) :-
 :- begin_tests(input_handlers).
 
 test(hint_provider_roundtrip) :-
-    input:register_hint_provider(true),
-    assertion(input:hint_provider(true)),
+    input:register_hint_provider(tests:my_hint(1)),
+    once(input:hint_provider(G)),
+    strip_module(G, M, my_hint(1)),
+    assertion(M == tests),
     input:clear_hint_provider,
     assertion(\+ input:hint_provider(_)).
 
+test(hint_provider_runs_in_its_own_module) :-
+    setup_call_cleanup(
+        input:register_hint_provider(tests:my_hint(42)),
+        with_output_to(atom(Out), input:run_command(hint)),
+        input:clear_hint_provider),
+    assertion(sub_atom(Out, _, _, _, 'suggested(42)')).
+
 test(undo_handler_roundtrip) :-
-    input:register_undo_handler(true),
-    assertion(input:undo_handler(true)),
+    input:register_undo_handler(tests:my_undo),
+    once(input:undo_handler(G)),
+    strip_module(G, M, my_undo),
+    assertion(M == tests),
     input:clear_undo_handler,
     assertion(\+ input:undo_handler(_)).
+
+test(undo_handler_runs_in_its_own_module, [throws(undo_requested)]) :-
+    setup_call_cleanup(
+        input:register_undo_handler(tests:my_undo),
+        input:run_command(undo),
+        input:clear_undo_handler).
 
 test(store_explain_roundtrip) :-
     input:store_explain([1000-a, 500-b]),

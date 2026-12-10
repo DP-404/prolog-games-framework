@@ -230,8 +230,10 @@ human_play(Game, State, Depth, P2Type, History, Who, Result, FinalState) :-
 human_turn(Game, State, Who, P2Type, History, NewState, NewHistory) :-
     player_label(Who, Label),
     nl, ui:turn('=== Turno de ~w ===', [Label]),
-    input:register_hint_provider(hint_for(Game, State)),
-    input:register_undo_handler(throw_undo(History, P2Type)),
+    % Unqualified on purpose: meta_predicate qualifies these closures with
+    % the calling module (user for this file), so input: can call them later.
+    register_hint_provider(hint_for(Game, State)),
+    register_undo_handler(throw_undo(History, P2Type)),
     setup_call_cleanup(
         true,
         (   dispatch:human_move(Game, State, Move),
@@ -244,8 +246,12 @@ human_turn(Game, State, Who, P2Type, History, NewState, NewHistory) :-
     ).
 
 hint_for(Game, State, Formatted) :-
-    (   current_predicate(Game:hint/2)
-    ->  call(Game:hint(State, Move))
+    % current_predicate/1 also sees predicates exported by modules the game
+    % imports (core/ui exports hint/2), so require the call to succeed before
+    % trusting the game's hint/2; otherwise fall back to the search engine.
+    (   current_predicate(Game:hint/2),
+        catch(call(Game:hint(State, Move0)), _, fail)
+    ->  Move = Move0
     ;   minimax:best_move(Game, State, 3, Move)
     ),
     format_move_or_raw(Game, State, Move, Formatted).
