@@ -49,7 +49,9 @@ Durante el turno humano, el prompt de movimiento acepta:
 - `/help` → lista de comandos disponibles.
 - `/hint` o `!` → sugerencia del mejor movimiento. En Sudoku usa el solver
   CLP(FD), no el motor de búsqueda adversarial.
-- `/explain` o `?` → ranking de la última decisión de la IA.
+- `/explain` o `?` → traza de la última decisión de la IA: movimiento, valor,
+  nodos explorados, cortes alfa-beta, línea principal y ranking de todos los
+  movimientos legales.
 - `/undo` o `-` → deshacer el último movimiento.
 - `/resign` o `/surrender` → te rindes; en Sudoku equivale a abandonar.
 - `/exit` → abandonar la partida actual (no cuenta en estadísticas).
@@ -102,6 +104,15 @@ cláusulas, `legal_move/2` genera alternativas por backtracking y `findall/3`
 las materializa para que el motor las evalúe. El motor y el dispatch no
 conocen ningún juego concreto; solo el contrato y el registro. **Añadir un
 juego que implemente el contrato no modifica el motor ni el dispatch.**
+
+`search/minimax.pl` expone además `explain/5`, una variante instrumentada de la
+misma búsqueda alfa-beta que devuelve la decisión como un término
+`explanation(Move, Value, Nodes, Cuts, Line, Ranking)`: movimiento elegido,
+valor, nodos visitados, cortes, línea principal y ranking completo. El motor no
+imprime nada; `core/trace.pl` traduce ese término a líneas de texto y usa
+`format_move/3` del juego cuando existe. La traza se guarda para `/explain` y
+es, por tanto, datos inspeccionables y testeables, no salida de consola
+capturada.
 
 ## Contrato de juego
 
@@ -165,6 +176,7 @@ El motor, el dispatch y el menú se adaptan automáticamente, incluido el texto
 | CLP(FD) | `puzzles/sudoku.pl`: `ins 1..9`, `all_distinct/1`, `labeling/2` |
 | DCG | `puzzles/sudoku.pl`: `sudoku_move//1` |
 | Meta-programación (`Game:predicate(...)`) | `core/dispatch.pl` |
+| Búsqueda instrumentada que devuelve una traza como término | `minimax:explain/5` + `core/trace.pl` |
 | Módulos Prolog | `core/`, `search/`, `games/`, `puzzles/` |
 | If-then-else (`->`) | `main:play_turn/8`, `terminal/2` en cada juego |
 | Cut (`!`) para determinismo y control de bucles | `terminal/2`, `human_move/2`, funciones de presentación |
@@ -288,6 +300,10 @@ La suite (plunit) cubre:
 - Una prueba de integración por juego con motor (`minimax:best_move/4`
   devuelve un movimiento legal o el esperado en una posición conocida), más
   los valores terminales de victoria, derrota y empate.
+- Traza de la IA: `explain/5` elige el mismo movimiento que `best_move/4`,
+  clasifica todos los legales, la línea principal es reproducible jugada a
+  jugada, cuenta nodos y cortes, y `trace:render/4` formatea la línea y los
+  movimientos con `format_move/3`.
 - Roundtrip de los buffers de `input` (hint, undo, explain, comandos extra) y
   del parser y la ejecución de comandos (`/help` con comandos extra, `/hint`,
   `/explain`, `/undo`, `/resign`, `/exit`).
