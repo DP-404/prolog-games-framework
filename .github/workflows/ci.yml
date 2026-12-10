@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests (SWI-Prolog)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install SWI-Prolog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends swi-prolog-nox
+
+      - name: Show version
+        run: swipl --version
+
+      # A clean load is part of the contract: a module that emits warnings is
+      # usually a typo, a missing declaration or a clause that never matches.
+      - name: Load the suite without warnings
+        working-directory: app
+        run: |
+          output=$(swipl -q -g "load_files('tests.pl')" -t halt 2>&1) || {
+            printf '%s\n' "$output"
+            exit 1
+          }
+          printf '%s\n' "$output"
+          if printf '%s\n' "$output" | grep -q 'Warning:'; then
+            echo "::error::SWI-Prolog emitted warnings while loading the suite"
+            exit 1
+          fi
+
+      - name: Run plunit suite
+        working-directory: app
+        run: swipl -g "load_files('tests.pl'), run_tests, halt" -t halt -q
+
+      # The menu exercises registry discovery and module loading end to end.
+      - name: Smoke test the menu
+        working-directory: app
+        run: |
+          output=$(printf '7\n' | swipl main.pl 2>&1)
+          printf '%s\n' "$output"
+          printf '%s\n' "$output" | grep -q 'Adiós.' || {
+            echo "::error::The menu did not exit cleanly"
+            exit 1
+          }
