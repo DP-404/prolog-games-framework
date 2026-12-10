@@ -217,8 +217,7 @@ human_move(State, Move) :-
 
 human_move_loop(state(Puzzle, Board), Move) :-
     repeat,
-    ui:prompt('Movimiento (columna fila valor, ej. 16 9): '),
-    input:read_move_atom(Raw),
+    input:read_move_atom('Movimiento (columna fila valor, ej. 16 9): ', Raw),
     (   Raw == '/solve'
     ->  show_solution(Puzzle, Board),
         fail

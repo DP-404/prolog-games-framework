@@ -197,8 +197,7 @@ format_move(_, Move, Move).
 
 human_move(state(Board, _), drop(Col)) :-
     repeat,
-    ui:prompt('Columna (1-7): '),
-    input:read_move(Col),
+    input:read_move('Columna (1-7): ', Col),
     (   integer(Col), Col >= 1, Col =< 7,
         column_count(Board, Col, K), K < 6
     ->  !

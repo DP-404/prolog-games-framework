@@ -114,8 +114,7 @@ format_move(_, Move, Move).
 
 ask_range(Label, Min, Max, Value) :-
     repeat,
-    ui:prompt('~w (~w-~w): ', [Label, Min, Max]),
-    input:read_move(V),
+    input:read_move('~w (~w-~w): ', [Label, Min, Max], V),
     ( integer(V), V >= Min, V =< Max
     -> Value = V, !
     ;  ui:error('Valor inválido.'), fail

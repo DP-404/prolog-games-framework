@@ -41,6 +41,28 @@ two_color_board(Nx, No, Board) :-
     maplist(=(o), Os),
     append(Xs, Os, Board).
 
+% Feed Lines to user_input for the duration of Goal. Used to exercise the
+% command loop without touching the real terminal.
+with_input_lines(Lines, Goal) :-
+    tmp_file(prompt_test, File),
+    setup_call_cleanup(
+        ( open(File, write, W),
+          forall(member(Line, Lines), format(W, '~w~n', [Line])),
+          close(W)
+        ),
+        with_input_file(File, Goal),
+        catch(delete_file(File), _, true)).
+
+with_input_file(File, Goal) :-
+    open(File, read, In),
+    stream_property(Old, alias(user_input)),
+    setup_call_cleanup(
+        set_stream(In, alias(user_input)),
+        Goal,
+        ( set_stream(Old, alias(user_input)),
+          close(In)
+        )).
+
 % Every move in a principal variation must be legal in the state where the
 % search played it.
 replay_line(_, _, []).
@@ -882,6 +904,16 @@ test(cmd_explain_without_buffer_runs) :-
     input:clear_explain,
     with_output_to(atom(Out), input:run_command(explain)),
     assertion(sub_atom(Out, _, _, _, 'sin explicación')).
+
+test(read_move_reprints_prompt_after_a_command) :-
+    input:store_explain(['  Movimiento: prueba']),
+    with_input_lines(['/explain', '4'], (
+        with_output_to(atom(Out), input:read_move('Columna: ', N)),
+        assertion(N == 4),
+        findall(B, sub_atom(Out, B, _, _, 'Columna: '), Positions),
+        assertion(Positions = [_, _|_])
+    )),
+    input:clear_explain.
 
 test(cmd_undo_without_handler_runs) :-
     input:clear_undo_handler,

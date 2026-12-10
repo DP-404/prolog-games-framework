@@ -142,8 +142,7 @@ format_move(_, Move, Move).
 
 human_move(state(Board, _), position(P)) :-
     repeat,
-    ui:prompt('Tu movimiento (1-9): '),
-    input:read_move(P),
+    input:read_move('Tu movimiento (1-9): ', P),
     ( integer(P), P >= 1, P =< 9, nth1(P, Board, e)
     -> !
     ;  ui:error('Posición inválida.'), fail
