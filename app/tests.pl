@@ -10,6 +10,7 @@
 :- use_module('core/ui', []).
 :- use_module('search/minimax', []).
 :- use_module('core/registry', []).
+:- use_module('core/trace', []).
 
 :- ignore(registry:load_game(nim)),
    ignore(registry:load_game(tictactoe)),
@@ -39,6 +40,14 @@ two_color_board(Nx, No, Board) :-
     length(Os, No),
     maplist(=(o), Os),
     append(Xs, Os, Board).
+
+% Every move in a principal variation must be legal in the state where the
+% search played it.
+replay_line(_, _, []).
+replay_line(Game, State, [Move|Moves]) :-
+    once(dispatch:legal_move(Game, State, Move)),
+    dispatch:apply_move(Game, State, Move, Next),
+    replay_line(Game, Next, Moves).
 
 fill_column(Board0, Col, N, Board) :-
     (   N =:= 0
@@ -750,6 +759,54 @@ test(minimax_terminal_win_for_mover, [true(V == 1000)]) :-
 
 test(minimax_draw_value, [true(V == 0)]) :-
     once(minimax:value(tictactoe, state([x,o,x, x,o,o, o,x,x], x), 4, V)).
+
+% ----- Decision trace -----
+
+test(explain_best_move_matches_best_move, [true(M == Best)]) :-
+    minimax:best_move(nim, state([3,4,5], player1), 6, Best),
+    minimax:explain(nim, state([3,4,5], player1), 6, M, _).
+
+test(explain_ranking_matches_move_scores) :-
+    minimax:move_scores(nim, state([3,4,5], player1), 4, Scores),
+    minimax:explain(nim, state([3,4,5], player1), 4, _,
+                    explanation(_, _, _, _, _, Ranked)),
+    findall(V-M, member(rank(M, V, _, _, _), Ranked), Pairs),
+    assertion(Pairs == Scores).
+
+test(explain_ranked_covers_every_legal_move) :-
+    findall(M, dispatch:legal_move(nim, state([3,4,5], player1), M), Moves),
+    length(Moves, Count),
+    minimax:explain(nim, state([3,4,5], player1), 2, _,
+                    explanation(_, _, _, _, _, Ranked)),
+    length(Ranked, Count).
+
+test(explain_principal_line_is_legal) :-
+    State = state([3,4,5], player1),
+    minimax:explain(nim, State, 5, Best, E),
+    E = explanation(Best, _, _, _, Line, _),
+    assertion(Line = [Best|_]),
+    replay_line(nim, State, Line).
+
+test(explain_counts_nodes_and_cuts) :-
+    minimax:explain(tictactoe, state([x,e,o, e,x,e, e,o,e], o), 3, _,
+                    explanation(_, _, Nodes, Cuts, _, _)),
+    assertion(Nodes > 1),
+    assertion(Cuts >= 0).
+
+test(trace_render_contains_principal_line) :-
+    State = state([3,4,5], player1),
+    minimax:explain(nim, State, 3, _, E),
+    trace:render(nim, State, E, Lines),
+    atomic_list_concat(Lines, '\n', Text),
+    assertion(sub_atom(Text, _, _, _, 'Línea principal:')),
+    assertion(sub_atom(Text, _, _, _, 'cortes alfa-beta')).
+
+test(trace_render_uses_game_format_move) :-
+    reversi:initial_state(State),
+    minimax:explain(reversi, State, 2, _, E),
+    trace:render(reversi, State, E, Lines),
+    atomic_list_concat(Lines, '\n', Text),
+    assertion(sub_atom(Text, _, _, _, '→ (')).
 
 :- end_tests(minimax).
 

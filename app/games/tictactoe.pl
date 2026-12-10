@@ -4,7 +4,7 @@
     name/1, description/1,
     initial_state/1, legal_move/2, apply_move/3, terminal/2,
     evaluate/2, show/1, human_move/2, first_player/1, turn/2,
-    swap_turn/2
+    swap_turn/2, format_move/3
 ]).
 
 :- use_module(library(lists)).
@@ -130,6 +130,15 @@ show_turn(x) :- ui:styled_line([bold, fg(red)], 'Turno: X', []).
 show_turn(o) :- ui:styled_line([bold, fg(cyan)], 'Turno: O', []).
 
 % ----- Human input -----
+
+% ----- Optional: readable move format -----
+
+format_move(_, position(P), Formatted) :-
+    !,
+    Row is (P - 1) // 3 + 1,
+    Col is (P - 1) mod 3 + 1,
+    format(atom(Formatted), 'fila ~w, columna ~w', [Row, Col]).
+format_move(_, Move, Move).
 
 human_move(state(Board, _), position(P)) :-
     repeat,

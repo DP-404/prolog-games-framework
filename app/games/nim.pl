@@ -6,7 +6,7 @@
     name/1, description/1,
     initial_state/1, legal_move/2, apply_move/3, terminal/2,
     evaluate/2, show/1, human_move/2, first_player/1, turn/2,
-    swap_turn/2
+    swap_turn/2, format_move/3
 ]).
 
 :- use_module(library(lists)).
@@ -104,6 +104,13 @@ human_move(state(Piles, _), remove(I, N)) :-
     -> ask_range('Cantidad', 1, Size, N), !
     ;  ui:error('Ese montón está vacío, elige otro.'), fail
     ).
+
+% ----- Optional: readable move format -----
+
+format_move(_, remove(Pile, Count), Formatted) :-
+    !,
+    format(atom(Formatted), 'montón ~w, ~w pieza(s)', [Pile, Count]).
+format_move(_, Move, Move).
 
 ask_range(Label, Min, Max, Value) :-
     repeat,

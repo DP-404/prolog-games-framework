@@ -3,6 +3,7 @@
 :- use_module(core/dispatch).
 :- use_module(search/minimax).
 :- use_module(core/input).
+:- use_module(core/trace).
 :- use_module(core/ui).
 
 :- initialization(main, main).
@@ -271,12 +272,12 @@ ai_turn(Game, State, Depth, Who, NewState) :-
     player_label(Who, Label),
     nl, ui:turn('=== Turno de ~w (IA) ===', [Label]),
     ui:info('IA pensando...'),
-    minimax:move_scores(Game, State, Depth, Scores),
-    Scores = [_-TopM|_],
+    minimax:explain(Game, State, Depth, TopM, Explanation),
+    Explanation = explanation(_, Value, Nodes, _, _, _),
     format_move_or_raw(Game, State, TopM, FmtMove),
-    ui:info('IA juega: ~w', [FmtMove]),
-    format_scores(Game, State, Scores, FmtScores),
-    input:store_explain(FmtScores),
+    ui:info('IA juega: ~w (valor ~w, ~w nodos)', [FmtMove, Value, Nodes]),
+    trace:render(Game, State, Explanation, Lines),
+    input:store_explain(Lines),
     dispatch:apply_move(Game, State, TopM, NewState).
 
 ai_turn_spectator(Game, State, Depth, Who, NewState) :-
@@ -293,15 +294,6 @@ format_move_or_raw(Game, State, Move, Formatted) :-
     ->  Formatted = Fmt0
     ;   Formatted = Move
     ).
-
-format_scores(Game, State, Scores, FmtScores) :-
-    (   current_predicate(Game:format_move/3)
-    ->  maplist(format_one(Game, State), Scores, FmtScores)
-    ;   FmtScores = Scores
-    ).
-
-format_one(Game, State, V-M, V-F) :-
-    call(Game:format_move(State, M, F)).
 
 % ----- Result display (uses optional game:show_victory/1) -----
 

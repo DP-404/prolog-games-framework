@@ -107,7 +107,7 @@ show_help :-
     ui:title('  Comandos disponibles:'),
     writeln('    /help       esta ayuda'),
     writeln('    /hint       sugiere el mejor movimiento (alias: !)'),
-    writeln('    /explain    ranking de la última decisión de la IA (alias: ?)'),
+    writeln('    /explain    traza de la última decisión de la IA (alias: ?)'),
     writeln('    /undo       deshace el último movimiento (alias: -)'),
     writeln('    /resign     te rindes (en juegos de un jugador, abandonas)'),
     writeln('    /exit       abandona la partida actual (no cuenta en stats)'),
@@ -145,10 +145,9 @@ read_move(N) :-
 % ----- Command implementations -----
 
 show_last_explain :-
-    (   last_explain(Scores)
+    (   last_explain(Lines), Lines \== []
     ->  ui:title('  Última decisión de la IA:'),
-        forall(member(V-M, Scores),
-               format('    ~w → ~w~n', [M, V])),
+        forall(member(Line, Lines), format('  ~w~n', [Line])),
         ui:prompt('  > ')
     ;   ui:warning('  (sin explicación disponible todavía)'),
         ui:prompt('  > ')
