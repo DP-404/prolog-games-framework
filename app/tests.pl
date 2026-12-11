@@ -618,26 +618,31 @@ test(sud_one_hole_is_unique) :-
     Puzzle = [0|Rest],
     assertion(sudoku_puzzle:unique_solution(Puzzle)).
 
-test(sud_generate_easy, [true(N == 45)]) :-
+test(sud_generate_easy, [true(N == 35)]) :-
     once(sudoku_puzzle:generate(easy, Puzzle)),
     filled_cells(Puzzle, N),
     assertion(sudoku_puzzle:unique_solution(Puzzle)),
     once(sudoku_puzzle:solve(Puzzle, Solution)),
     assertion(sudoku_puzzle:valid_solution(Solution)).
 
-test(sud_generate_medium, [true(N == 36)]) :-
+test(sud_generate_medium, [true(N == 26)]) :-
     once(sudoku_puzzle:generate(medium, Puzzle)),
     filled_cells(Puzzle, N),
     assertion(sudoku_puzzle:unique_solution(Puzzle)),
     once(sudoku_puzzle:solve(Puzzle, Solution)),
     assertion(sudoku_puzzle:valid_solution(Solution)).
 
-test(sud_generate_hard, [true(N == 28)]) :-
+test(sud_generate_hard, [true(N == 17)]) :-
     once(sudoku_puzzle:generate(hard, Puzzle)),
     filled_cells(Puzzle, N),
     assertion(sudoku_puzzle:unique_solution(Puzzle)),
     once(sudoku_puzzle:solve(Puzzle, Solution)),
     assertion(sudoku_puzzle:valid_solution(Solution)).
+
+test(sud_generate_hard_varies) :-
+    sudoku_puzzle:generate(hard, P1),
+    sudoku_puzzle:generate(hard, P2),
+    assertion(P1 \== P2).
 
 test(sud_generate_unknown_difficulty, [fail]) :-
     sudoku_puzzle:generate(impossible, _).
@@ -649,13 +654,13 @@ test(sud_initial_state, [true(Puzzle == Board)]) :-
     sudoku:initial_state(easy, state(Puzzle, Board)),
     assertion(length(Board, 81)),
     filled_cells(Board, N),
-    assertion(N == 45).
+    assertion(N == 35).
 
 test(sud_initial_state_default) :-
     sudoku:initial_state(state(Puzzle, Board)),
     assertion(Puzzle == Board),
     filled_cells(Board, N),
-    assertion(N == 36).
+    assertion(N == 26).
 
 test(sud_legal_and_apply) :-
     sudoku_solution(Board),

@@ -1,7 +1,8 @@
 % Classic 9x9 Sudoku: unique-solution generation, CLP(FD) solving and a DCG
 % move parser. A board is a list of 81 cells in row-major order; 0 marks an
-% empty cell. Generation starts from a random complete grid and removes cells
-% only while the puzzle keeps a single solution.
+% empty cell. Easy and medium puzzles are dug from a random complete grid,
+% keeping the single-solution invariant; hard ones use a known 17-clue puzzle
+% under random symmetries.
 :- module(sudoku_puzzle, [
     generate/2,
     solve/2,
@@ -21,16 +22,19 @@
 
 % ----- Difficulty -----
 
-% Number of pre-filled cells. More givens means an easier puzzle.
-difficulty_givens(easy, 45).
-difficulty_givens(medium, 36).
-difficulty_givens(hard, 28).
+% Number of pre-filled cells. More givens means an easier puzzle. 17 is the
+% minimum that still guarantees a unique solution.
+difficulty_givens(easy, 35).
+difficulty_givens(medium, 26).
+difficulty_givens(hard, 17).
 
 % ----- Generation -----
 
 generate(Difficulty, Puzzle) :-
     difficulty_givens(Difficulty, Givens),
-    (   generate_unique(Givens, 5, Puzzle)
+    (   Givens =:= 17
+    ->  random_17_clue_puzzle(Puzzle)
+    ;   generate_unique(Givens, 5, Puzzle)
     ->  true
     ;   throw(error(sudoku_generation_failed(Difficulty), generate/2))
     ).
@@ -49,6 +53,47 @@ generate_unique(Givens, Attempts, Puzzle) :-
     Attempts > 1,
     Attempts1 is Attempts - 1,
     generate_unique(Givens, Attempts1, Puzzle).
+
+% Random digging almost never reaches the theoretical minimum of 17 givens,
+% so the hard difficulty starts from a known 17-clue puzzle. Relabelling the
+% digits and permuting bands, stacks, lines and (optionally) transposing the
+% grid are Sudoku symmetries: the puzzle stays unique and equally hard.
+random_17_clue_puzzle(Puzzle) :-
+    base_17_clues(Base),
+    random_permutation([1,2,3,4,5,6,7,8,9], Digits),
+    random_line_order(OrderA),
+    random_line_order(OrderB),
+    random_between(0, 1, Transpose),
+    findall(Value,
+            (   member(A, OrderA),
+                member(B, OrderB),
+                (   Transpose =:= 1
+                ->  Row = B, Column = A
+                ;   Row = A, Column = B
+                ),
+                base_clue(Base, Row, Column, Clue),
+                (   Clue =:= 0
+                ->  Value = 0
+                ;   nth1(Clue, Digits, Value)
+                )
+            ),
+            Puzzle).
+
+base_clue(Base, Row, Column, Clue) :-
+    I is (Row - 1)*9 + Column,
+    nth1(I, Base, Clue).
+
+base_17_clues([
+    0,0,0,0,0,0,0,1,0,
+    4,0,0,0,0,0,0,0,0,
+    0,2,0,0,0,0,0,0,0,
+    0,0,0,0,5,0,4,0,7,
+    0,0,8,0,0,0,3,0,0,
+    0,0,1,0,9,0,0,0,0,
+    3,0,0,4,0,0,2,0,0,
+    0,5,0,1,0,0,0,0,0,
+    0,0,0,8,0,6,0,0,0
+]).
 
 % Remove a cell only if the remaining puzzle still has a unique solution.
 % Stop as soon as the target number of givens is reached.
