@@ -231,17 +231,17 @@ show_row(Board, R, C, Map) :-
     C1 is C + 1,
     show_row(Board, R, C1, Map).
 
-% X is red, O is cyan; legal empty cells show their green letter.
+% Player 1 is red, player 2 is cyan; legal empty cells show their green letter.
 fmt_cell(I, e, Map) :-
     memberchk(L-I, Map),
     !,
     ui:styled([bold, fg(green)], ' ~w ', [L]).
 fmt_cell(_, e, _) :- !, ui:styled([faint], ' · ', []).
-fmt_cell(_, x, _) :- !, ui:styled([bold, fg(red)], ' X ', []).
-fmt_cell(_, o, _) :- !, ui:styled([bold, fg(cyan)], ' O ', []).
+fmt_cell(_, x, _) :- !, ui:styled([bold, fg(red)], ' ● ', []).
+fmt_cell(_, o, _) :- !, ui:styled([bold, fg(cyan)], ' ● ', []).
 
-show_turn(x) :- ui:styled_line([bold, fg(red)], 'Turno: X (Jugador 1)', []).
-show_turn(o) :- ui:styled_line([bold, fg(cyan)], 'Turno: O (Jugador 2)', []).
+show_turn(x) :- ui:styled_line([bold, fg(red)], 'Turno: Jugador 1', []).
+show_turn(o) :- ui:styled_line([bold, fg(cyan)], 'Turno: Jugador 2', []).
 
 show_move_list([], _, _).
 show_move_list([I|Rest], Map, N) :-
@@ -264,8 +264,8 @@ show_victory(state(Board, _)) :-
     show_victory_rows(VB, 1),
     grid('   └───┴───┴───┴───┴───┴───┴───┴───┘'),
     nl,
-    ui:styled_line([bold, fg(red)], 'J1 (X): ~w', [Cx]),
-    ui:styled_line([bold, fg(cyan)], 'J2 (O): ~w', [Co]),
+    ui:styled_line([bold, fg(red)], 'Jugador 1: ~w', [Cx]),
+    ui:styled_line([bold, fg(cyan)], 'Jugador 2: ~w', [Co]),
     nl,
     (   Cx > Co -> ui:victory('*** ¡GANA JUGADOR 1! ***')
     ;   Co > Cx -> ui:victory('*** ¡GANA JUGADOR 2! ***')
@@ -294,12 +294,13 @@ show_victory_rows(Board, R) :-
     R1 is R + 1,
     show_victory_rows(Board, R1).
 
+% Player 1 is red, player 2 is cyan; the count uses the same colours.
 show_victory_row(_, _, 9) :- !.
 show_victory_row(Board, R, C) :-
     rc_to_index(R, C, I),
     nth1(I, Board, P),
-    (   P == x -> ui:styled([bold, fg(red)], ' X ', [])
-    ;   P == o -> ui:styled([bold, fg(cyan)], ' O ', [])
+    (   P == x -> ui:styled([bold, fg(red)], ' ● ', [])
+    ;   P == o -> ui:styled([bold, fg(cyan)], ' ● ', [])
     ;   ui:styled([faint], ' · ', [])
     ),
     grid_cell('│'),

@@ -159,7 +159,8 @@ test(nim_show_no_crash) :-
 
 test(nim_show_uses_pieces) :-
     with_output_to(atom(Out), nim:show(state([3,4,5], player1))),
-    assertion(sub_atom(Out, _, _, _, '●')).
+    atom_codes(Out, Codes),
+    assertion(memberchk(0x25CF, Codes)).
 
 :- end_tests(nim).
 
@@ -367,6 +368,13 @@ test(c4_show_uses_box_drawing) :-
     assertion(sub_atom(Out, _, _, _, '┌')),
     assertion(sub_atom(Out, _, _, _, '┼')).
 
+test(c4_show_uses_pieces) :-
+    connect4:initial_state(state(B0, x)),
+    place_pieces([39], x, B0, B),
+    with_output_to(atom(Out), connect4:show(state(B, o))),
+    atom_codes(Out, Codes),
+    assertion(memberchk(0x25CF, Codes)).
+
 :- end_tests(connect4).
 
 % ----- Reversi -----
@@ -496,6 +504,12 @@ test(rev_show_uses_box_drawing) :-
     with_output_to(atom(Out), reversi:show(S)),
     assertion(sub_atom(Out, _, _, _, '┌')),
     assertion(sub_atom(Out, _, _, _, '┼')).
+
+test(rev_show_uses_pieces) :-
+    reversi:initial_state(S),
+    with_output_to(atom(Out), reversi:show(S)),
+    atom_codes(Out, Codes),
+    assertion(memberchk(0x25CF, Codes)).
 
 :- end_tests(reversi).
 
