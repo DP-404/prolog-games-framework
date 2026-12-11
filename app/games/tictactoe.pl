@@ -142,8 +142,24 @@ format_move(_, Move, Move).
 
 human_move(state(Board, _), position(P)) :-
     repeat,
-    input:read_move('Tu movimiento (1-9): ', P),
-    ( integer(P), P >= 1, P =< 9, nth1(P, Board, e)
-    -> !
-    ;  ui:error('Posición inválida.'), fail
+    input:read_move_atom('Tu movimiento (1-9 o fila+columna 11-33): ', Raw),
+    (   cell_position(Raw, P0),
+        nth1(P0, Board, e)
+    ->  P = P0, !
+    ;   ui:error('Posición inválida. Usa 1-9 o fila+columna (11-33).'), fail
+    ).
+
+% Two ways to name a cell: its linear position 1-9, or its row and column
+% written together (11-33). Both 5 and 22 mean the center.
+cell_position(Raw, P) :-
+    atom_number(Raw, N),
+    integer(N),
+    (   N >= 1, N =< 9
+    ->  P = N
+    ;   N >= 11, N =< 33,
+        Row is N // 10,
+        Column is N mod 10,
+        Row >= 1, Row =< 3,
+        Column >= 1, Column =< 3
+    ->  P is (Row - 1)*3 + Column
     ).

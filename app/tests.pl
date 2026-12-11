@@ -226,6 +226,39 @@ test(ttt_show_uses_box_drawing) :-
     assertion(sub_atom(Out, _, _, _, '┌')),
     assertion(sub_atom(Out, _, _, _, '┼')).
 
+test(ttt_cell_position_linear) :-
+    forall(member(P, [1,5,9]),
+           (   number_codes(P, Codes),
+               atom_codes(Atom, Codes),
+               tictactoe:cell_position(Atom, Pos),
+               assertion(Pos == P)
+           )).
+
+test(ttt_cell_position_row_column) :-
+    tictactoe:cell_position('11', P1),
+    tictactoe:cell_position('22', P5),
+    tictactoe:cell_position('33', P9),
+    assertion(P1 == 1),
+    assertion(P5 == 5),
+    assertion(P9 == 9).
+
+test(ttt_cell_position_rejects_out_of_range, [fail]) :-
+    tictactoe:cell_position('44', _).
+
+test(ttt_human_move_accepts_row_column) :-
+    empty_board(9, Board),
+    with_input_lines(['22'], (
+        with_output_to(atom(_), tictactoe:human_move(state(Board, x), Move))
+    )),
+    assertion(Move == position(5)).
+
+test(ttt_human_move_accepts_linear) :-
+    empty_board(9, Board),
+    with_input_lines(['5'], (
+        with_output_to(atom(_), tictactoe:human_move(state(Board, x), Move))
+    )),
+    assertion(Move == position(5)).
+
 :- end_tests(tictactoe).
 
 % ----- Connect 4 -----
