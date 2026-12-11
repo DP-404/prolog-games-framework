@@ -287,9 +287,17 @@ ai_turn(Game, State, Depth, Who, NewState) :-
 
 ai_turn_spectator(Game, State, Depth, Who, NewState) :-
     ai_turn(Game, State, Depth, Who, NewState),
-    ui:prompt('Pulsa Enter para el siguiente movimiento...'),
-    nl,
-    read_line_to_string(user_input, _).
+    spectator_pause.
+
+% The spectator has no move to enter, but must still be able to quit: the
+% command loop handles /exit (and end-of-file), and also /help or /explain.
+spectator_pause :-
+    catch(
+        input:read_move_atom('Pulsa Enter para el siguiente movimiento (o /exit): ', _),
+        resign_requested,
+        (   ui:warning('En IA vs IA no hay jugador que se rinda.'),
+            spectator_pause
+        )).
 
 % ----- Move formatting (uses optional game:format_move/3) -----
 

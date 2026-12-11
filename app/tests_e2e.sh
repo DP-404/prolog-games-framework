@@ -106,6 +106,12 @@ out=$(run $'1\n2\n1\n1\n4\n/exit\n7\n')
 expect 'ai move: announced' "$out" 'IA juega:'
 reject 'ai move: no value or node count' "$out" 'valor '
 
+# ----- AI vs AI is a spectator mode, but /exit must still leave the game -----
+
+out=$(run $'1\n3\n1\n1\n/exit\n\n7\n')
+expect 'ai vs ai: abandon' "$out" 'Partida abandonada.'
+expect 'ai vs ai: exits' "$out" 'Adiós.'
+
 # ----- Abandon vs resign and session statistics -----
 
 out=$(run $'1\n2\n1\n1\n/exit\n\n7\n')
