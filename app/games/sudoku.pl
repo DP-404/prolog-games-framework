@@ -134,36 +134,37 @@ show_row(Puzzle, Board, Row, Column, Conflicts) :-
 grid_cell(Text) :-
     ui:styled([fg(cyan)], '~w', [Text]).
 
-% Givens stay yellow; entries in conflict get a red background. The empty
-% glyph is U+25A0 (black square), which fills the cell and stays visible
-% without relying on a background color.
+% Givens stay yellow and player entries stay cyan, including when they take
+% part in a conflict: the red background marks the conflict without hiding
+% whether the cell was a given. The empty glyph is U+25A0 (black square),
+% which fills the cell and stays visible without relying on a background color.
 empty_glyph(Glyph) :-
     atom_codes(Glyph, [0x25A0]).
 
 write_cell(I, Value, Given, Conflicts) :-
     (   Given =\= 0
-    ->  Style = [bold, fg(yellow)],
+    ->  Base = [bold, fg(yellow)],
         Glyph = Value
     ;   Value =:= 0
-    ->  Style = [],
+    ->  Base = [],
         empty_glyph(Glyph)
-    ;   memberchk(I, Conflicts)
-    ->  Style = [bold, fg(white), bg(red)],
+    ;   Base = [bold, fg(cyan)],
         Glyph = Value
-    ;   Style = [bold, fg(cyan)],
-        Glyph = Value
+    ),
+    (   memberchk(I, Conflicts)
+    ->  Style = [bg(red), underline|Base]
+    ;   Style = Base
     ),
     ui:styled(Style, ' ~w ', [Glyph]).
 
-% A player value conflicts when it repeats another value in its row, column
-% or 3x3 box. Givens are excluded so they can keep their yellow stroke.
-conflict_cells(Puzzle, Board, Conflicts) :-
-    findall(I, conflicting_cell(Puzzle, Board, I), Is),
+% A filled cell conflicts when it repeats another value in its row, column or
+% 3x3 box. Givens are included: showing both cells makes the clash explicit,
+% and write_cell/4 keeps their yellow colour.
+conflict_cells(_Puzzle, Board, Conflicts) :-
+    findall(I, conflicting_cell(Board, I), Is),
     sort(Is, Conflicts).
 
-conflicting_cell(Puzzle, Board, I) :-
-    nth1(I, Puzzle, Given),
-    Given =:= 0,
+conflicting_cell(Board, I) :-
     nth1(I, Board, Value),
     Value =\= 0,
     findall(J,

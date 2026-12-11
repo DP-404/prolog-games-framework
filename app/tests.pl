@@ -744,7 +744,7 @@ test(sud_empty_cells_use_black_square) :-
     atom_codes(Out, Codes),
     assertion(memberchk(0x25A0, Codes)).
 
-test(sud_conflicts_ignore_givens, [true(Conflicts == [2])]) :-
+test(sud_conflicts_include_givens, [true(Conflicts == [1,2])]) :-
     zero_board(81, B0),
     place_pieces([1], 5, B0, Puzzle),
     place_pieces([1], 5, B0, B1),
