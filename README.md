@@ -37,12 +37,14 @@ interpretan.
 
 Los juegos que declaran `mode(single)` omiten la configuración de Jugador 2 y
 el turno inicial. Sudoku es el único juego de un jugador: la dificultad
-seleccionada determina cuántas celdas vienen rellenas (fácil 45, medio 36,
-difícil 28) y el tablero se genera al azar en cada partida con solución única.
+seleccionada determina cuántas celdas vienen rellenas (fácil 35, medio 26,
+difícil 17) y el tablero se genera al azar en cada partida con solución única.
 
 Durante el turno humano, el prompt de movimiento acepta:
 
-- Un número (o una letra, en Reversi) → movimiento.
+- Un número (o una letra, en Reversi) → movimiento. En Tic-tac-toe vale
+  tanto la posición lineal `1`-`9` como fila+columna `11`-`33` (por ejemplo,
+  `22` es la casilla central).
 - En Sudoku, `columna fila valor` → por ejemplo `16 9` escribe un 9 en la
   columna 1, fila 6. También se aceptan `169`, `1 6 9` y separadores como
   comas o dos puntos.
@@ -99,8 +101,8 @@ sin secuencias ANSI.
 
 Los tableros usan `ui:styled/3` para colorear celdas y caracteres de dibujo
 (`┌ ─ │ ┼`) para los marcos. En Sudoku, las pistas fijas van en amarillo, los
-valores del jugador en cian y los conflictos con fondo rojo. La consola debe
-usar UTF-8.
+valores del jugador en cian y los conflictos añaden fondo rojo sin ocultar el
+color original de la celda. La consola debe usar UTF-8.
 
 El flujo declarativo está en el dominio y el motor: las reglas del juego son
 cláusulas, `legal_move/2` genera alternativas por backtracking y `findall/3`
@@ -115,7 +117,8 @@ valor, nodos visitados, cortes, línea principal y ranking completo. El motor no
 imprime nada; `core/trace.pl` traduce ese término a líneas de texto y usa
 `format_move/3` del juego cuando existe. La traza se guarda para `/explain` y
 es, por tanto, datos inspeccionables y testeables, no salida de consola
-capturada.
+capturada. El anuncio del movimiento de la IA solo muestra la jugada; el valor
+y el recuento de nodos quedan bajo demanda en `/explain`.
 
 ## Contrato de juego
 
@@ -250,11 +253,14 @@ Ninguna de esas mutaciones participa en la búsqueda ni en las reglas.
 
 9. **CLP(FD) en lugar de búsqueda adversarial para Sudoku.** El tablero se
    modela con 81 variables, `ins 1..9`, `all_distinct/1` por fila, columna y
-   caja, y `labeling([ff], Vars)` para resolver. La generación parte de una
-   cuadrícula completa construida con el patrón base y permutaciones
-   aleatorias de dígitos, bandas y pilas; después vacía celdas al azar y
-   conserva el cambio solo si el puzzle sigue teniendo solución única. El
-   parser de movimientos es un DCG que ignora espacios y separadores.
+   caja, y `labeling([ff], Vars)` para resolver. Los niveles fácil y medio
+   parten de una cuadrícula completa construida con el patrón base y
+   permutaciones aleatorias de dígitos, bandas y pilas; después vacían celdas
+   al azar y conservan el cambio solo si el puzzle sigue teniendo solución
+   única. El nivel difícil parte de un puzzle conocido de 17 pistas y le aplica
+   simetrías de Sudoku (dígitos, bandas, pilas, líneas y transposición), porque
+   el vaciado aleatorio casi nunca alcanza el mínimo teórico. El parser de
+   movimientos es un DCG que ignora espacios y separadores.
 
 10. **Estilos con nombre y una puerta genérica.** `core/ui.pl` concentra los
     estilos semánticos de los mensajes (`error/1`, `hint/1`, `victory/1`, etc.)
@@ -277,8 +283,10 @@ Ninguna de esas mutaciones participa en la búsqueda ni en las reglas.
   aleatorias y la ausencia de bloqueos, pero no la optimalidad de la IA.
   No hay tests de propiedades como "la IA nunca pierde desde una posición
   ganadora".
-- Generar un Sudoku difícil comprueba la unicidad de la solución con CLP(FD),
-  por lo que puede tardar del orden de un segundo al empezar la partida.
+- Generar un Sudoku fácil o medio comprueba la unicidad de la solución con
+  CLP(FD), por lo que puede tardar alrededor de un segundo al empezar la
+  partida; el nivel difícil usa un puzzle de 17 pistas con simetrías y es
+  inmediato.
 - Las estadísticas de sesión no persisten entre ejecuciones del programa.
 
 ## Tests
@@ -325,8 +333,9 @@ La suite (plunit) cubre:
   el turno y el prompt del juego se imprime otra vez.
 - Estilos de consola: los predicados de `core/ui.pl` conservan el texto y no
   emiten secuencias ANSI cuando la salida se captura en un átomo.
-- Tableros: marcos con caracteres de dibujo, piezas y fichas coloreadas, y
-  detección de conflictos de Sudoku sin marcar las celdas fijas.
+- Tableros: marcos con caracteres de dibujo, piezas y fichas coloreadas con
+  `●` (U+25CF), y detección de conflictos de Sudoku que marca también las
+  celdas fijas implicadas.
 
 ## Estructura
 
