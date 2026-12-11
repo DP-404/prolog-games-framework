@@ -247,6 +247,7 @@ first_difference(Puzzle, Board, Solution, Column, Row, Value) :-
 % ----- Move parsing (DCG) -----
 
 % Accepts 169, 16 9, 1 6 9 and the same forms with commas or colons.
+% The value may be 0, which clears a non-given cell.
 parse_move(Atom, Move) :-
     atom_chars(Atom, Chars),
     phrase(sudoku_move(Move), Chars).
@@ -257,7 +258,7 @@ sudoku_move(place(Column, Row, Value)) -->
     separator,
     digit(Row),
     separator,
-    digit(Value),
+    value_digit(Value),
     separator.
 
 digit(D) -->
@@ -265,6 +266,14 @@ digit(D) -->
     { char_type(C, digit),
       atom_number(C, D),
       D >= 1,
+      D =< 9
+    }.
+
+value_digit(D) -->
+    [C],
+    { char_type(C, digit),
+      atom_number(C, D),
+      D >= 0,
       D =< 9
     }.
 

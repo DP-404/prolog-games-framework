@@ -573,6 +573,12 @@ test(sud_parse_rejects_two_digit_value, [fail]) :-
 test(sud_parse_rejects_zero_row, [fail]) :-
     sudoku_puzzle:parse_move('1 0 1', _).
 
+test(sud_parse_clear, [true(M == place(1,1,0))]) :-
+    once(sudoku_puzzle:parse_move('1 1 0', M)).
+
+test(sud_parse_clear_compact, [true(M == place(1,1,0))]) :-
+    once(sudoku_puzzle:parse_move('110', M)).
+
 test(sud_valid_solution, [true(sudoku_puzzle:valid_solution(Board))]) :-
     sudoku_solution(Board).
 
@@ -712,6 +718,36 @@ test(sud_same_value_is_not_legal, [fail]) :-
     Puzzle = [0|Rest],
     Current = [3|Rest],
     sudoku:legal_move(state(Puzzle, Current), place(1,1,3)).
+
+test(sud_clear_cell) :-
+    sudoku_solution(Board),
+    Board = [_, Second|Rest],
+    Puzzle = [0, Second|Rest],
+    Current = [5, Second|Rest],
+    sudoku:apply_move(state(Puzzle, Current), place(1,1,0), state(_, NewBoard)),
+    nth1(1, NewBoard, Cell),
+    assertion(Cell == 0),
+    assertion(sudoku:legal_move(state(Puzzle, Current), place(1,1,0))).
+
+test(sud_clear_given_is_immutable, [fail]) :-
+    sudoku_solution(Board),
+    sudoku:legal_move(state(Board, Board), place(1,1,0)).
+
+test(sud_clear_empty_cell_is_not_legal, [fail]) :-
+    sudoku_solution(Board),
+    Board = [_, Second|Rest],
+    Puzzle = [0, Second|Rest],
+    sudoku:legal_move(state(Puzzle, Puzzle), place(1,1,0)).
+
+test(sud_human_move_clears_cell) :-
+    sudoku_solution(Board),
+    Board = [_, Second|Rest],
+    Puzzle = [0, Second|Rest],
+    Current = [5, Second|Rest],
+    with_input_lines(['110'], (
+        with_output_to(atom(_), sudoku:human_move(state(Puzzle, Current), Move))
+    )),
+    assertion(Move == place(1,1,0)).
 
 test(sud_terminal_solved, [true(Result == wins(player1))]) :-
     sudoku_solution(Board),

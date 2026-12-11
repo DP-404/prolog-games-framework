@@ -2,6 +2,7 @@
 % The puzzle generator and CLP(FD) solver live in puzzles/sudoku.pl; this
 % module adapts them to the framework contract and adds the console UI.
 % Move format: column row value, for example 16 9 = column 1, row 6, value 9.
+% A value of 0 clears a non-given cell.
 %
 % Optional contract used by main.pl:
 %   mode(single)      run a one-player session without Player 2 prompts
@@ -26,7 +27,7 @@ mode(single).
 % ----- Metadata -----
 
 name('Sudoku').
-description('Tablero de 9x9. Completa las celdas vacías con dígitos del 1 al 9 sin repetir en cada fila, columna o caja de 3x3; las celdas fijas no se pueden modificar.').
+description('Tablero de 9x9. Completa las celdas vacías con dígitos del 1 al 9 sin repetir en cada fila, columna o caja de 3x3; las celdas fijas no se pueden modificar y 0 borra una celda escrita.').
 
 % ----- State -----
 
@@ -46,7 +47,7 @@ swap_turn(State, State).
 
 % ----- Moves -----
 
-% A move may fill an empty cell or correct a previously written value.
+% A move may fill an empty cell, correct a written value, or clear it with 0.
 % Givens are immutable.
 legal_move(state(Puzzle, Board), place(Column, Row, Value)) :-
     between(1, 9, Row),
@@ -54,12 +55,12 @@ legal_move(state(Puzzle, Board), place(Column, Row, Value)) :-
     sudoku_puzzle:index(Row, Column, I),
     nth1(I, Puzzle, 0),
     nth1(I, Board, Current),
-    between(1, 9, Value),
+    between(0, 9, Value),
     Current \== Value.
 
 apply_move(state(Puzzle, Board), place(Column, Row, Value),
            state(Puzzle, NewBoard)) :-
-    between(1, 9, Value),
+    between(0, 9, Value),
     sudoku_puzzle:index(Row, Column, I),
     nth1(I, Puzzle, 0),
     nth1(I, Board, Current, Rest),
@@ -218,7 +219,7 @@ human_move(State, Move) :-
 
 human_move_loop(state(Puzzle, Board), Move) :-
     repeat,
-    input:read_move_atom('Movimiento (columna fila valor, ej. 16 9): ', Raw),
+    input:read_move_atom('Movimiento (columna fila valor, 0 borra; ej. 16 9): ', Raw),
     (   Raw == '/solve'
     ->  show_solution(Puzzle, Board),
         fail

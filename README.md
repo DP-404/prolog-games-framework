@@ -47,7 +47,8 @@ Durante el turno humano, el prompt de movimiento acepta:
   `22` es la casilla central).
 - En Sudoku, `columna fila valor` → por ejemplo `16 9` escribe un 9 en la
   columna 1, fila 6. También se aceptan `169`, `1 6 9` y separadores como
-  comas o dos puntos.
+  comas o dos puntos. El valor `0` borra una celda escrita; las fijas no se
+  pueden modificar.
 - `/help` → lista de comandos disponibles.
 - `/hint` o `!` → sugerencia del mejor movimiento. En Sudoku usa el solver
   CLP(FD), no el motor de búsqueda adversarial.
@@ -313,8 +314,8 @@ La suite (plunit) cubre:
   solo cuando lo declara el módulo del juego.
 - Sudoku: solver CLP(FD), tablero resuelto, rechazo de tableros inválidos,
   generación con el número de pistas y solución única de cada dificultad,
-  parser DCG, hint (incluida la corrección de un valor erróneo), terminal y
-  visualización.
+  parser DCG (incluido el valor 0 para borrar), hint (incluida la corrección
+  de un valor erróneo), terminal y visualización.
 - Una prueba de integración por juego con motor (`minimax:best_move/4`
   devuelve un movimiento legal o el esperado en una posición conocida), más
   los valores terminales de victoria, derrota y empate.
