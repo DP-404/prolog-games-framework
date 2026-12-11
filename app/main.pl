@@ -279,9 +279,8 @@ ai_turn(Game, State, Depth, Who, NewState) :-
     nl, ui:turn('=== Turno de ~w (IA) ===', [Label]),
     ui:info('IA pensando...'),
     minimax:explain(Game, State, Depth, TopM, Explanation),
-    Explanation = explanation(_, Value, Nodes, _, _, _),
     format_move_or_raw(Game, State, TopM, FmtMove),
-    ui:info('IA juega: ~w (valor ~w, ~w nodos)', [FmtMove, Value, Nodes]),
+    ui:info('IA juega: ~w', [FmtMove]),
     trace:render(Game, State, Explanation, Lines),
     input:store_explain(Lines),
     dispatch:apply_move(Game, State, TopM, NewState).

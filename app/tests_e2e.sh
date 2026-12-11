@@ -100,6 +100,12 @@ out=$(run $'1\n2\n1\n1\n/foo\n9\n4\n/exit\n7\n')
 expect 'unknown command' "$out" 'Comando desconocido'
 expect 'invalid move' "$out" 'Columna inválida'
 
+# ----- The move line stays clean; search details belong to /explain -----
+
+out=$(run $'1\n2\n1\n1\n4\n/exit\n7\n')
+expect 'ai move: announced' "$out" 'IA juega:'
+reject 'ai move: no value or node count' "$out" 'valor '
+
 # ----- Abandon vs resign and session statistics -----
 
 out=$(run $'1\n2\n1\n1\n/exit\n\n7\n')
